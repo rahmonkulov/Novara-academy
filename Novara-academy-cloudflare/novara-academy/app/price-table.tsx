@@ -3,7 +3,8 @@ import {pricesOf, type Line} from './prices';
 
 const dollars = (value: number | null) => (value == null ? '' : `$${Math.round(value).toLocaleString('en-US')}`);
 
-export function PriceTable({answers, year}: {answers: CdsAnswers; year: string}) {
+// `lastYear`: the file has no newer prices. They went up by 3.5 to 4.9% at the middle half of 60 colleges for 2026–27.
+export function PriceTable({answers, year, lastYear}: {answers: CdsAnswers; year: string; lastYear: boolean}) {
   const prices = pricesOf(answers);
   if (!prices) return null;
   const {lines, estimates, paid, total, twoPrices, varies} = prices;
@@ -33,6 +34,7 @@ export function PriceTable({answers, year}: {answers: CdsAnswers; year: string})
         </tbody>
       </table>
       <p>
+        {lastYear && <><strong>This is last year’s price.</strong> The college had no newer one in its file. Prices usually go up 3 to 5% a year. </>}
         {twoPrices && <><strong>You pay {dollars(paid.international! - paid.american!)} more</strong> than an American from another state. Many websites show only their price. </>}
         Before any aid. {estimates.length > 0 && 'The college estimates books, transport and personal expenses; you do not pay them to the college. '}
         {varies.length > 0 && `Tuition depends on ${varies.join(' and ')}, so check yours on the college’s website.`}

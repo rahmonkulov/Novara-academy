@@ -26,5 +26,6 @@
 [115409,"H2","Part-time students: 0 had need, 1 got aid","A student without need cannot be on this line"],
 [164988,"A2","Institutional control: \"Proprietary\" (for profit) is ticked","Boston University is a private nonprofit"],
 [112260,"A1","Admissions office: City \"CA\", State \"91711\", Zip \"United States of America\", Country \"909\"","Every answer is one box too low"],
-[110635,"C8","SAT and ACT scores used in admission: Yes. Ticked box: not considered, even if submitted","The two answers contradict each other"]
+[110635,"C8","SAT and ACT scores used in admission: Yes. Ticked box: not considered, even if submitted","The two answers contradict each other"],
+[123961,"G1","Tuition $66,640, with the box \"2026-2027 costs are not available at this time\" ticked","That is an old price. The prices here are the ones on USC’s website"]
 ]
