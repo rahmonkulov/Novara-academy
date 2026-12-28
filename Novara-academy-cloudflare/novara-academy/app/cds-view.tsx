@@ -8,6 +8,7 @@ import {
   answerLink, entryYear, formatAnswer, formatPercentValue, isTicked, kindOf, shortYear, showCell, sourceLink,
   type CdsAnswers, type CdsFile, type Shown,
 } from './cds-lib';
+import {seasonNotes, withSeason} from './season';
 
 export const askLink = (code: string) => `/colleges/cds?ask=${encodeURIComponent(code)}`;
 
@@ -240,7 +241,9 @@ function InternationalView({file}: {file: CdsFile}) {
   const parts = [['tuition', 'X.tuition_intl'], ['fees', 'X.fees_intl'], ['food and housing', 'X.food_housing']].flatMap(([label, code]) => (text(code) ? [`${label} ${text(code)}`] : []));
   const missing = [['fees', 'X.fees_intl'], ['food and housing', 'X.food_housing']].flatMap(([label, code]) => (text(code) ? [] : [label]));
   const priceNote = !text('X.tuition_intl') ? undefined : text('X.cost_intl') ? `${capital(parts.join(', '))}. Before aid.` : `${parts.length > 1 ? `${capital(parts.slice(1).join(', '))}. ` : ''}The file does not give the ${missing.join(' or ')}.`;
-  const early = [['Early decision', 'C.2102+C.2103'], ['early decision II', 'C.2106+C.2107'], ['early action', 'C.2202+C.2203']].flatMap(([label, code]) => (text(code) ? [`${label} ${text(code)}`] : []));
+  const season = withSeason(file.id, answers);
+  const dates = (cell: string) => showCell(cell, season)?.text;
+  const early = [['Early decision', 'C.2102+C.2103'], ['early decision II', 'C.2106+C.2107'], ['early action', 'C.2202+C.2203']].flatMap(([label, code]) => (dates(code) ? [`${label} ${dates(code)}`] : []));
   const forms = [['the college’s own form', 'H.701'], ['CSS Profile', 'H.702']].flatMap(([label, code]) => (isTicked(show(code)) ? [label] : []));
   const otherForm = isTicked(show('H.703+H.704')) ? text('H.703+H.704')!.replace(/^Yes$/, 'another form') : '';
   // Some colleges write a long list here. All of it is under "Financial aid".
@@ -261,7 +264,7 @@ function InternationalView({file}: {file: CdsFile}) {
         <Fact label="Average aid" value={value('H.605')} note={text('H.605') ? 'For one year, for each student who got it' : undefined} />
         <Fact label={`${show('X.cost_intl') || !show('X.tuition_intl') ? 'Price' : 'Tuition'}${file.priceYear ? ` for ${shortYear(file.priceYear)}` : ' for a year'}`} value={value(show('X.cost_intl') ? 'X.cost_intl' : 'X.tuition_intl')} note={priceNote} />
         <Fact label={`SAT or ACT for fall ${entryYear(file.year)}`} value={value('X.test_policy')} long={(text('X.test_policy')?.length ?? 0) > 24} note={text('X.sat25~X.sat75') ? `Half of the first-years who sent an SAT scored ${text('X.sat25~X.sat75')}` : undefined} />
-        <Fact label="Regular deadline" value={value('C.1402+C.1403')} note={early.length ? `${capital(early.join(', '))}. Confirm on the college’s website.` : 'Confirm on the college’s website.'} />
+        <Fact label="Regular deadline" value={dates('C.1402+C.1403') ?? nothing} note={early.length ? `${capital(early.join(', '))}. Confirm on the college’s website.` : 'Confirm on the college’s website.'} />
         <Fact label="Aid forms" value={formNames || nothing} long={formNames.length > 30} note={formNotes.length ? formNotes.join('. ') : undefined} />
       </div>
       {decisive.length > 0 && <p className="cds-decisive"><strong>Very important in the decision:</strong> {decisive.join(', ')}.</p>}
@@ -302,7 +305,7 @@ export function CollegeCds({id, name}: {id: number; name: string}) {
     setError('');
     loadCds<{file: CdsFile | null}>(`/api/cds?college=${id}&v=${manifest.version}`, controller.signal)
       .then(body => {
-        setFile(body.file);
+        setFile(body.file && {...body.file, notes: [...body.file.notes, ...seasonNotes(id, body.file.answers)]});
         // Links from the explorer end in #cds, but the section exists only now.
         if (window.location.hash === '#cds') requestAnimationFrame(() => document.getElementById('cds')?.scrollIntoView());
       })

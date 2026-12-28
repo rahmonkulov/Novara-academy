@@ -1,10 +1,13 @@
 'use client';
-import {useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes, type ReactNode} from 'react';
-import {useRouter, useSearchParams} from 'next/navigation';
+import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import {useSearchParams} from 'next/navigation';
 import {Search, Star, Table2, X} from 'lucide-react';
 import {BRAND} from './brand';
 import {EVERYWHERE, PLACES, SAVED, SAVED_HREF, US_LISTS, type UsList} from './explorer-lib';
-import {ProfileNote, SiteFooter, SiteHeader, type Saved} from './site-chrome';
+import {ProfileNote, type Saved} from './site-chrome';
+import {SiteFooter} from './site-footer';
+import {SiteHeader} from './site-header';
+import {SoftLink} from './soft-link';
 import type {ProfileSummary} from './profile-store';
 import {REGIONS, US_COUNTRY, WORLD_DATA_VERSION, type Country} from './world-lib';
 
@@ -83,26 +86,6 @@ export function useCountries(): Country[] {
   return countries;
 }
 
-// A link that swaps the page without loading everything again, so the menu stays under the pointer. (The
-// <Link> of vinext 1.0.0-beta.5 fails in the production build; its router works.) `onChoose` handles the click
-// without leaving the page and returns false when the link belongs to another page.
-export function SoftLink({href, onChoose, children, ...rest}: {href: string; onChoose?: () => boolean} & AnchorHTMLAttributes<HTMLAnchorElement>) {
-  const router = useRouter();
-  return (
-    <a
-      {...rest}
-      href={href}
-      onClick={event => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; // new tab or window
-        event.preventDefault();
-        if (!onChoose?.()) router.push(href, {scroll: false});
-      }}
-    >
-      {children}
-    </a>
-  );
-}
-
 // On a phone the menu is one row that scrolls sideways. This brings the chosen place into view.
 function useChosenInView(chosen: string | undefined) {
   const row = useRef<HTMLElement>(null);
@@ -141,24 +124,23 @@ export function ExplorerShell({what, where, lead, place, usList, savedCount, cla
       <SiteHeader active="universities" />
       <main className={`cx-layout${className ? ` ${className}` : ''}`}>
         <section className="cx-heading">
-          <p className="eyebrow"><span className="tiny-star">✳</span> UNIVERSITY EXPLORER</p>
           <h1>{what}.<br /><em>{where}.</em></h1>
           <p className="lead">{lead}</p>
         </section>
 
         <nav className="cx-chips" aria-label="Countries and regions" ref={places}>
           {PLACES.map(item => (
-            <SoftLink key={item.key} href={item.href} {...marked('cx-chip', place === item.key)} onChoose={() => onPlace?.(item.key) ?? false}>{item.label}</SoftLink>
+            <SoftLink key={item.key} href={item.href} scroll={false} {...marked('cx-chip', place === item.key)} onChoose={() => onPlace?.(item.key) ?? false}>{item.label}</SoftLink>
           ))}
           {!known && <span {...marked('cx-chip', true)}>{where}</span>}
-          <SoftLink href={SAVED_HREF} {...marked('cx-chip', place === SAVED)} onChoose={() => onPlace?.(SAVED) ?? false}>
+          <SoftLink href={SAVED_HREF} scroll={false} {...marked('cx-chip', place === SAVED)} onChoose={() => onPlace?.(SAVED) ?? false}>
             <Star size={14} />My list{savedCount ? ` (${savedCount})` : ''}
           </SoftLink>
         </nav>
         {usList && (
           <nav className="cx-tabs" aria-label="Lists for the United States" ref={lists}>
             {US_LISTS.map(item => (
-              <SoftLink key={item.key} href={item.href} {...marked('cx-tab', usList === item.key)} onChoose={() => onUsList?.(item.key) ?? false}>
+              <SoftLink key={item.key} href={item.href} scroll={false} {...marked('cx-tab', usList === item.key)} onChoose={() => onUsList?.(item.key) ?? false}>
                 {item.key === 'cds' && <Table2 size={14} />}{item.label}
               </SoftLink>
             ))}

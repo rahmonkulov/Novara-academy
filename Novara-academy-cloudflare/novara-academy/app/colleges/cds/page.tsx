@@ -10,6 +10,7 @@ import {CdsQuestions} from '../../cds-questions';
 import {AnswerText} from '../../cds-view';
 import {US_LISTS, placeName} from '../../explorer-lib';
 import {ExplorerShell, useAddress, useTypedSearch} from '../../explorer-shell';
+import {withSeason} from '../../season';
 import {US_COUNTRY} from '../../world-lib';
 import {
   AID_FILTER, CDS_VIEWS, COST_FILTER, EMPTY_CDS_PAGE, EMPTY_CDS_QUERY, NAME_SORT, RATE_FILTER, TEST_FILTER,
@@ -133,7 +134,7 @@ export default function CdsExplorer() {
     const controller = new AbortController();
     setError('');
     loadCds<{colleges: CdsCollege[]}>(`/api/cds?v=${manifest.version}`, controller.signal)
-      .then(body => setColleges(body.colleges))
+      .then(body => setColleges(body.colleges.map(college => ({...college, values: withSeason(college.id, college.values)}))))
       .catch(err => {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'The Common Data Set is temporarily unavailable.');
       });

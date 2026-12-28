@@ -8,7 +8,7 @@ International undergraduate applicants, including students in grades 9–12 and 
 
 ## Solution and user journey
 
-The website collects a student profile, explains university options, compares at least two choices and provides a personal roadmap with progress tracking. Students can edit individual sections and request a new assessment. Searchable school countries and AP/A Level subjects reduce free-text entry.
+The home page (`/`) shows every place in the world with a university as a light on a night map, the universities that close next, and answers to the questions students ask most, drawn from official data. The questionnaire (`/fit`) collects a student profile, explains university options, compares at least two choices and provides a personal roadmap with progress tracking. Students can edit individual sections and request a new assessment. Searchable school countries and AP/A Level subjects reduce free-text entry.
 
 The product has two explicitly different result modes:
 
@@ -21,7 +21,9 @@ The **Common Data Set explorer** (`/colleges/cds`) shows what 116 US colleges sa
 
 The **University Explorer** (`/universities`) covers more than 30,000 universities in 200 countries with open OpenAlex data. Students search in any language and choose one place: a country, or a region (All countries, United States, Top Asia, Top Europe, Middle East, Hong Kong, China and so on). The row of places is the same on `/universities`, `/colleges` and `/colleges/cds`, so only the highlight moves (`app/explorer-lib.ts` holds the menu, `app/explorer-shell.tsx` the shared page frame). The address holds the whole state of a list, so links can be shared and Back works. **My list** (`/universities?list=saved`) shows every starred university, US colleges and others together. "Top" means most research citations, which measures research strength, not teaching quality or selectivity. Each university page (`/universities/<OpenAlex id>`) shows its rank in its country and worldwide by citations, research strengths, related campuses, a "Your chances here" box and, where checked by hand, an **Admissions and money** section: tuition, living costs, application fee, rounds, English and test requirements, and every scholarship marked as *considered automatically* or *separate application*, with official sources and the month it was checked (`app/admissions-data.ts`).
 
-**Nothing is typed twice.** The questionnaire profile (grades, SAT, IELTS, activities, essay, AI report) is saved in the browser's localStorage from the first answer, with no sign-in. Returning students see "Welcome back" on the home page with their saved profile and one button to their results or the step where they stopped. Every explorer and university page reads the same profile: SAT and IELTS typed anywhere update it everywhere, and starred universities (US and worldwide) form one My list. "Delete" on any page opens the home page's delete dialog, which removes everything. Data stays on the device and is never sent to the server; a different device or browser starts empty.
+**Deadlines** (`/deadlines`) lists what closes next: this season's dates for 110 US colleges, eight universities in Hong Kong, China and South Korea, and government scholarships, with the application fee for international students. Every light on its board is a university that closes on that day; the ones on My list are gold. Students can show only My list or only universities without a fee, add a date to Google Calendar, or download all their dates with reminders. The page of each college shows the same dates.
+
+**Nothing is typed twice.** The questionnaire profile (grades, SAT, IELTS, activities, essay, AI report) is saved in the browser's localStorage from the first answer, with no sign-in. Returning students see "Welcome back" on the home page with their saved profile and one button to their results or the step where they stopped. Every explorer and university page reads the same profile: SAT and IELTS typed anywhere update it everywhere, and starred universities (US and worldwide) form one My list. "Delete" on any page opens the delete dialog of `/fit`, which removes everything. Data stays on the device and is never sent to the server; a different device or browser starts empty.
 
 Website: https://novara-academy.abduraimrahmonkulov0.workers.dev
 Repository: https://github.com/rahmonkulov/Novara-academy
@@ -34,13 +36,14 @@ The repository must be accessible to judges. The owner must verify that access b
 - Cloudflare Workers serves the application and its server routes.
 - OpenAI Responses API with the `web_search` tool. Default model: `gpt-5.5`, overridable with `OPENAI_MODEL` when the account has access to a compatible model.
 - Zod validates profiles and AI reports.
-- Tailwind CSS, Radix/shadcn components and Lucide icons provide general UI primitives. Inter is bundled with its license.
+- Tailwind CSS, Radix/shadcn components and Lucide icons provide general UI primitives. Inter and Schibsted Grotesk are bundled with their licenses (`public/fonts`).
 - Browser localStorage keeps the profile, AI report and saved lists on the student's device (`app/profile-store.ts`). Nothing is stored on the server.
 - Optional Resend email delivery and Cloudflare D1 store temporary verification challenges and request limits.
 - College Scorecard API (api.data.gov) behind `app/api/colleges/route.ts`, and OpenAlex behind `app/api/universities/route.ts`. Both use `app/server-cache.ts`: Worker memory, then Cloudflare's edge cache; one retry when the data service times out or fails; and, if it is still down, a copy up to a week old instead of an error. Pages retry once more on their own and offer "Try again". `app/colleges-lib.ts` and `app/world-lib.ts` hold the shared filter rules and data shaping.
-- The product name, tagline and logo are set once in `app/brand.ts`. To rename the site, edit that file and replace the logo in `public/`.
+- The product name, tagline and address are set once in `app/brand.ts`, the logo is drawn in `app/logo.tsx`. `public/share.jpg` is the picture that Telegram and other apps show next to a link.
+- `app/site-header.tsx` and `app/site-footer.tsx` are the same on every page. `app/layout.tsx` sets the light or dark theme before the page is drawn.
 
-`app/page.tsx` manages questionnaire, profile editing and demo views. `app/data.ts` holds the illustrative university catalogue, validation and demo ranking. `app/profile-controls.tsx` contains searchable selectors. `app/api/match/route.ts` handles AI research. `app/ai-results.tsx` displays sourced results. `app/api/email/route.ts` handles optional verification.
+`app/page.tsx` is the home page, with its parts in `app/home`. `app/fit/page.tsx` manages questionnaire, profile editing and demo views. `app/data.ts` holds the illustrative university catalogue, validation and demo ranking. `app/profile-controls.tsx` contains searchable selectors. `app/api/match/route.ts` handles AI research. `app/ai-results.tsx` displays sourced results. `app/api/email/route.ts` handles optional verification.
 
 The browser calls the server. Only the server calls OpenAI or Resend. API secrets never belong in browser code or the repository.
 
@@ -78,6 +81,20 @@ The College Explorer needs a free College Scorecard key.
 1. Sign up at https://api.data.gov/signup/ and copy the key from the confirmation email.
 2. In Cloudflare, open Workers & Pages → `novara-academy` → Settings → Variables and Secrets, and add a **Secret** named `SCORECARD_API_KEY`.
 3. Never commit the key. Without it the Worker falls back to `DEMO_KEY`, which allows only a handful of requests per hour, so the explorer will often show "busy".
+
+## Deadlines: what to do every season
+
+The dates are in three files, and `app/all-deadlines.ts` puts them together:
+
+- `app/deadlines-data.ts`: US colleges, from Common App's official list ([requirements grid](https://content.commonapp.org/Files/ReqGrid.pdf), updated December 4, 2026). MIT is from its own page. In August, change `SEASON` and replace the rows with the new list.
+- `app/admissions-data.ts`: the `dates` of the universities checked by hand.
+- `app/government-scholarships.ts`: `closes` of each scholarship.
+
+**Do not take closing dates from the Common Data Set.** Its files are a year behind. In December 2026 the regular date was different at 22 of 102 colleges, and at 7 of them the file gave a day after the real one: Georgetown's file says January 10, Georgetown closes on January 1. So `app/season.ts` puts this season's date wherever the site shows a closing date from a file, and marks the old one.
+
+## The night map
+
+`public/lights.json` has 7,736 places with 24,450 universities and colleges from the open [ROR](https://ror.org) list (CC0, June 2026); `public/light-names.json` has their names and loads only when somebody points at the map. `app/home/night-map.tsx` draws them. The lights come on from the visitor's own time zone, and the map then shows the next closing dates one after another. For visitors who prefer less motion it stands still.
 
 ## Common Data Set explorer
 

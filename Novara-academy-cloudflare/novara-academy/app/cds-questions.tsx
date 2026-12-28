@@ -6,6 +6,7 @@ import {loadCds} from './cds-load';
 import {CDS_GROUPS, CDS_QUESTIONS, cellCodes, findQuestion, forYear, type Question} from './cds-layout';
 import {compareKeys, formatAnswer, isDate, isTicked, kindOf, shortYear, showCell, sortKey, startsDown, type CdsAnswers, type CdsCollege, type Shown} from './cds-lib';
 import {AnswerText} from './cds-view';
+import {isSeasonDate, withSeason} from './season';
 
 type Answered = {items: {code: string; question: string; detail: string}[]; rows: {id: number; answers: CdsAnswers}[]};
 type Line = {college: CdsCollege; shown: (Shown | null)[]};
@@ -85,7 +86,7 @@ function Answers({question, colleges, saved, onlyMine, onOnlyMine}: {question: Q
 
   const lines = useMemo<Line[]>(() => {
     const answers = new Map(data?.rows.map(row => [row.id, row.answers]));
-    return colleges.map(college => ({college, shown: cells.map(cell => showCell(cell, answers.get(college.id) ?? {}))}));
+    return colleges.map(college => ({college, shown: cells.map(cell => showCell(cell, withSeason(college.id, answers.get(college.id) ?? {})))}));
   }, [data, colleges, cells]);
   const first = Math.max(0, cells.findIndex((cell, i) => cell && lines.some(line => line.shown[i])));
   const down = (column: number) => startsDown(cells[column], lines.map(line => line.shown[column]));
@@ -123,6 +124,7 @@ function Answers({question, colleges, saved, onlyMine, onOnlyMine}: {question: Q
         <>
           <Summary question={question} lines={lines} column={order.column} />
           <Wording items={data.items} />
+          {cells.some(isSeasonDate) && <p className="cds-official-words">These are this season’s dates, from Common App. The files are a year older. <a className="inline-link" href="/deadlines">What closes next</a></p>}
           <div className="cx-results-bar cds-answer-bar">
             <p>{visible.length} {visible.length === 1 ? 'college' : 'colleges'}{missing && !onlyMine ? `. ${missing} gave no answer${question.block.kind === 'checks' ? ' or did not tick it' : ''}.` : ''}</p>
             {mine > 0 && <button type="button" className={`cx-chip${onlyMine ? ' cx-chip-active' : ''}`} aria-pressed={onlyMine} onClick={() => onOnlyMine(!onlyMine)}>My list only</button>}
