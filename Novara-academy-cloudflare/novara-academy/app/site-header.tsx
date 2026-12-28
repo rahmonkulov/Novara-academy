@@ -2,12 +2,14 @@
 import {useEffect, useRef, useState, type FocusEvent, type PointerEvent} from 'react';
 import {ArrowRight, ChevronDown, Columns3, Menu, Moon, Star, Sun, X} from 'lucide-react';
 import {BRAND} from './brand';
+import {AccountMenu} from './community/account-menu';
+import {SignIn} from './community/sign-in';
 import {PLACES, SAVED_HREF, US_LISTS} from './explorer-lib';
 import {Logo} from './logo';
 import {useSaved} from './site-chrome';
 import {SoftLink} from './soft-link';
 
-export type Section = 'universities' | 'colleges' | 'rankings' | 'deadlines' | 'scholarships' | 'saved' | 'fit';
+export type Section = 'universities' | 'colleges' | 'rankings' | 'deadlines' | 'scholarships' | 'community' | 'saved' | 'fit';
 
 const THEME_KEY = 'novara-theme';
 const US_NOTES: Record<(typeof US_LISTS)[number]['key'], string> = {
@@ -159,10 +161,12 @@ export function SiteHeader({active, night = false}: {active?: Section; night?: b
           <SoftLink href="/rankings" {...link('rankings')}>Rankings</SoftLink>
           <SoftLink href="/deadlines" {...link('deadlines')}>Deadlines</SoftLink>
           <SoftLink href="/scholarships" {...link('scholarships')}>Scholarships</SoftLink>
+          <SoftLink href="/community" {...link('community')}>Community</SoftLink>
           <SoftLink href={SAVED_HREF} {...link('saved')}>My list{listed > 0 && <b className="sh-count">{listed}</b>}</SoftLink>
         </nav>
         <div className="sh-end">
           <ThemeButton />
+          <AccountMenu onOpen={close} />
           <SoftLink href="/fit" className="sh-cta" aria-current={active === 'fit' ? 'page' : undefined} onClick={close}>Find my fit</SoftLink>
           <button type="button" className="sh-icon sh-burger" aria-expanded={sheet} aria-controls="sh-sheet" aria-label={sheet ? 'Close the menu' : 'Open the menu'} onClick={() => setSheet(!sheet)}>
             {sheet ? <X size={22} /> : <Menu size={22} />}
@@ -175,11 +179,13 @@ export function SiteHeader({active, night = false}: {active?: Section; night?: b
           <SoftLink href="/rankings" {...link('rankings', ' sh-big')}>Rankings</SoftLink>
           <SoftLink href="/deadlines" {...link('deadlines', ' sh-big')}>Deadlines</SoftLink>
           <SoftLink href="/scholarships" {...link('scholarships', ' sh-big')}>Scholarships</SoftLink>
+          <SoftLink href="/community" {...link('community', ' sh-big')}>Community</SoftLink>
           <SoftLink href={SAVED_HREF} {...link('saved', ' sh-big')}><Star size={22} />My list{listed > 0 && <b className="sh-count">{listed}</b>}</SoftLink>
           <SoftLink href="/fit" className="sh-cta" onClick={close}>Find my fit</SoftLink>
         </nav>
         <div className="sh-more"><UniversityLinks onGo={close} /></div>
       </div>
+      <SignIn />
     </header>
   );
 }

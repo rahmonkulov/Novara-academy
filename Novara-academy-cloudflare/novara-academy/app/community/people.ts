@@ -51,7 +51,7 @@ export async function enter(db: D1Database, user: GoogleUser, wanted: unknown): 
   await db.batch([
     db.prepare('INSERT INTO sessions (token, person, mail, expires) VALUES (?, ?, ?, ?)').bind(await digest(token), person.id, mail, at + DAYS * 86400),
     db.prepare('UPDATE people SET admin = ? WHERE id = ?').bind(mail === OWNER ? 1 : 0, person.id),
-    db.prepare('DELETE FROM sessions WHERE expires < ?').bind(at),
+    ...['sessions', 'uses'].map(table => db.prepare(`DELETE FROM ${table} WHERE expires < ?`).bind(at)),
   ]);
   return {cookie: cookie(token, DAYS * 86400)};
 }

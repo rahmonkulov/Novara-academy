@@ -11,14 +11,12 @@ export class Refusal extends Error {
 export const now = (): number => Math.floor(Date.now() / 1000);
 
 const STATEMENTS = schema.replace(/--.*$/gm, '').split(';').map(statement => statement.trim()).filter(Boolean);
-let tables: Promise<unknown> | null = null;
-// Creates the tables that are missing, once for each running copy of the site.
+let made = false;
+// Creates the tables that are missing, once for each running copy of the site. Two visitors at the same moment both
+// do it, which is harmless: a request of Cloudflare must not wait for the work of another one.
 export async function ready(db: D1Database): Promise<D1Database> {
-  tables ??= db.batch(STATEMENTS.map(statement => db.prepare(statement))).catch(error => {
-    tables = null;
-    throw error;
-  });
-  await tables;
+  if (!made) await db.batch(STATEMENTS.map(statement => db.prepare(statement)));
+  made = true;
   return db;
 }
 

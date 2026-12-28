@@ -12,6 +12,7 @@ import {SiteHeader} from '../../site-header';
 import {SiteIcon} from '../../site-icon';
 import {loadJson} from '../../load-json';
 import {CollegeCds} from '../../cds-view';
+import {AskAbout, OwnWords, useCorner} from '../../community/corner';
 import {CollegeRanks} from '../../how-it-ranks';
 import {ArtsBadge, LeidenCredit, QsBadge, QsCredit} from '../../qs-credit';
 import {
@@ -65,6 +66,7 @@ export function CollegePage({id, season, today}: {id: number | null; season: Sea
     return () => controller.abort();
   }, [id, attempt]);
 
+  const corner = useCorner(id);
   const chance = college ? chanceFor(sat, college) : null;
   const ownership = college?.ownership != null ? OWNERSHIP_LABEL[college.ownership] : undefined;
   const place = college ? [college.city, college.state].filter(Boolean).join(', ') : '';
@@ -98,6 +100,8 @@ export function CollegePage({id, season, today}: {id: number | null; season: Sea
                 {college.priceCalculator && <a className="secondary" href={college.priceCalculator} target="_blank" rel="noopener noreferrer">Net price calculator <ExternalLink size={16} /></a>}
               </div>
             </section>
+
+            <OwnWords corner={corner} name={college.name} />
 
             {season && <CollegeSeason college={college.name} id={college.id} season={season} today={today} />}
 
@@ -138,6 +142,8 @@ export function CollegePage({id, season, today}: {id: number | null; season: Sea
             <CollegeRanks id={college.id} name={college.name} qs={college.qs ?? null} arts={college.arts} fields={college.fields ?? null} />
 
             <CollegeCds id={college.id} name={college.name} />
+
+            <AskAbout corner={corner} page={college.id} name={college.name} reddit />
 
             <div className="prototype-note cx-source">
               <Info size={18} />
