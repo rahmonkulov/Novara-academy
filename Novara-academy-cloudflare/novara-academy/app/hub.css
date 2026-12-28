@@ -64,7 +64,7 @@ html:has(.hb){scroll-padding-top:76px;overscroll-behavior-y:contain}
 .sc{display:grid;grid-template-columns:minmax(0,1fr) var(--rail);gap:0 26px;width:min(1112px,100% - 44px);margin-inline:auto;padding:14px 0 90px}.sc-main{grid-column:1;min-width:0}
 .sc-side{grid-column:2;position:sticky;top:calc(var(--top) + 14px);align-self:start;display:grid;gap:14px;max-height:calc(100dvh - var(--top) - 28px);overflow-y:auto;scrollbar-width:none}.sc-side::-webkit-scrollbar{display:none}
 :is(.sc-rooms,.sc-inbox,.sc-person,.sc-search){grid-template-columns:minmax(0,760px);justify-content:center}.sc-rooms{grid-template-columns:minmax(0,1040px)}
-.bar{display:none}
+.bar,.tabs{display:none}
 .ft-tabs3{display:flex;gap:4px}.ft-tabs3 :is(a,button){position:relative;display:inline-flex;align-items:center;justify-content:center;gap:9px;height:44px;padding:0 15px;border:0;background:none;color:var(--muted);font-size:15px;font-weight:600;white-space:nowrap;transition:color .15s}.ft-tabs3 :is(a,button):hover,.ft-tabs3 :is([aria-current],[aria-selected=true]){color:var(--foreground)}
 .ft-tabs3 :is([aria-current],[aria-selected=true])::after{content:'';position:absolute;inset:auto 13px 0;height:3px;border-radius:2px;background:var(--lamp)}.sc-main>.ft-tabs3{margin-inline:2px}
 .od{display:flex;align-items:center;gap:8px;padding:10px 0 12px}.od-menu>svg:first-child{color:var(--muted)}.od-menu>svg:last-child{margin-right:-3px}
