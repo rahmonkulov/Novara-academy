@@ -40,6 +40,7 @@ export function readLetter(hash: string): Ready | null {
   }
 }
 
-// Gmail with the finished email in it. Nothing is sent before someone presses Send there.
+// Gmail with the finished email in it. Nothing is sent before someone presses Send there. The account has to stand in the
+// path: people have more than one, and with ?authuser=… Gmail opened the first one (tried on December 28, 2026).
 export const gmailWith = ({email, subject, text}: Letter, link: string, from: string): string =>
-  `https://mail.google.com/mail/?${Object.entries({...(from && {authuser: from}), view: 'cm', fs: '1', to: email, su: subject, body: text.replaceAll(LINK, link)}).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&')}`;
+  `https://mail.google.com/mail/${from && `u/${encodeURIComponent(from).replace('%40', '@')}/`}?${Object.entries({view: 'cm', fs: '1', to: email, su: subject, body: text.replaceAll(LINK, link)}).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&')}`;
