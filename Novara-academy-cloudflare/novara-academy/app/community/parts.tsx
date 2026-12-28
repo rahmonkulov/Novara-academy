@@ -128,11 +128,13 @@ export function PostRow({post, now, withPlace = true}: {post: Post; now: number;
 export function Window({open, title, onClose, children}: {open: boolean; title: string; onClose: () => void; children: ReactNode}) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (open && !box.current?.open) box.current?.showModal();
+    if (!open || box.current?.open) return;
+    box.current?.showModal();
+    box.current?.focus(); // not the button for closing, which the browser would choose
   }, [open]);
   if (!open) return null;
   return createPortal(
-    <dialog ref={box} className="win" aria-label={title} onClose={onClose} onClick={event => event.target === box.current && onClose()}>
+    <dialog ref={box} className="win" tabIndex={-1} aria-label={title} onClose={onClose} onClick={event => event.target === box.current && onClose()}>
       <div>
         <header>
           <h2>{title}</h2>

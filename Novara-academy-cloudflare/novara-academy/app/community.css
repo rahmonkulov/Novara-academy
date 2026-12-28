@@ -104,7 +104,7 @@
 
 /* A window over the page */
 .win{width:min(440px,100% - 32px);max-height:calc(100dvh - 32px);margin:auto;padding:0;border:0;border-radius:26px;background:var(--card);color:var(--foreground);box-shadow:0 40px 110px #050f1d73}
-.win::backdrop{background:#081a3073;backdrop-filter:blur(6px)}.win[open]{animation:sh-open .22s cubic-bezier(.2,.8,.2,1)}
+.win:focus{outline:none}.win::backdrop{background:#081a3073;backdrop-filter:blur(6px)}.win[open]{animation:sh-open .22s cubic-bezier(.2,.8,.2,1)}
 .win>div{padding:26px 28px 28px}.win header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .win h2{margin:0;font-family:var(--display);font-size:26px;font-weight:750;letter-spacing:-.035em;line-height:1.15;color:var(--foreground)}
 .win header button{display:grid;flex:none;place-items:center;width:38px;height:38px;margin:-5px -8px 0 0;border:0;border-radius:11px;background:none;color:var(--muted)}.win header button:hover{background:var(--surface)}
