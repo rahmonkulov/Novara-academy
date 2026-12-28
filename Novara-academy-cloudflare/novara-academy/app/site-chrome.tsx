@@ -1,13 +1,10 @@
 'use client';
-import {useEffect, useState} from 'react';
-import {Globe2, Landmark, Moon, Star, Sun} from 'lucide-react';
-import {BRAND} from './brand';
+import {useEffect, useState, useSyncExternalStore} from 'react';
+import {Star} from 'lucide-react';
 import {
   LEGACY_SAT_KEY, MAX_SAVED, profileParts, readLists, readStoredProfile, summarizeProfile, usableScore, writeLists, writeScores,
   type ProfileSummary, type SavedLists, type Scores,
 } from './profile-store';
-
-const THEME_KEY = 'novara-theme';
 
 // What a student enters once and reuses on every page: SAT and IELTS live in the questionnaire profile,
 // saved universities in their own key. Both stay in this browser only (see profile-store.ts).
@@ -35,28 +32,56 @@ function readSaved(): Saved {
   }
 }
 
+// One state for the whole page: the header counts the list, the deadlines board lights up what is on it, and a
+// star pressed anywhere shows everywhere, in other tabs too.
+type Store = {saved: Saved; loaded: boolean};
+const ON_THE_SERVER: Store = {saved: EMPTY_SAVED, loaded: false};
+let store = ON_THE_SERVER;
+const watchers = new Set<() => void>();
+
+export function readAgain() {
+  store = {saved: readSaved(), loaded: true};
+  watchers.forEach(watcher => watcher());
+}
+
+function watch(onChange: () => void) {
+  if (!watchers.size) {
+    // The first reader of a page: another page may have changed the storage since. Older versions kept the SAT
+    // elsewhere, so what was read is written back to its place.
+    store = {saved: readSaved(), loaded: true};
+    keep(store.saved, true, true);
+    window.addEventListener('storage', readAgain);
+  }
+  watchers.add(onChange);
+  return () => {
+    watchers.delete(onChange);
+    if (!watchers.size) window.removeEventListener('storage', readAgain);
+  };
+}
+
+function keep(saved: Saved, lists: boolean, scores: boolean) {
+  try {
+    if (lists) writeLists(localStorage, saved);
+    if (scores) writeScores(localStorage, {sat: saved.sat, ielts: saved.ielts});
+    sessionStorage.removeItem(LEGACY_SAT_KEY);
+  } catch {
+    // Storage can be unavailable (private mode); everything still works for this visit.
+  }
+}
+
+function change(patch: Partial<Saved>) {
+  store = {saved: {...store.saved, ...patch}, loaded: true};
+  keep(store.saved, 'colleges' in patch || 'universities' in patch, 'sat' in patch || 'ielts' in patch);
+  watchers.forEach(watcher => watcher());
+}
+
+const toggled = <T,>(list: T[], item: T): T[] => (list.includes(item) ? list.filter(x => x !== item) : [item, ...list].slice(0, MAX_SAVED));
+const update = (patch: Partial<Scores>) => change(patch);
+export const toggleCollege = (id: number) => change({colleges: toggled(store.saved.colleges, id)});
+export const toggleUniversity = (id: string) => change({universities: toggled(store.saved.universities, id)});
+
 export function useSaved() {
-  const [saved, setSaved] = useState<Saved>(EMPTY_SAVED);
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    setSaved(readSaved());
-    setLoaded(true);
-  }, []);
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      writeLists(localStorage, saved);
-      writeScores(localStorage, {sat: saved.sat, ielts: saved.ielts});
-      sessionStorage.removeItem(LEGACY_SAT_KEY);
-    } catch {
-      // Storage can be unavailable (private mode); everything still works for this visit.
-    }
-  }, [saved, loaded]);
-  const update = (patch: Partial<Scores>) => setSaved(current => ({...current, ...patch}));
-  const toggleCollege = (id: number) =>
-    setSaved(current => ({...current, colleges: current.colleges.includes(id) ? current.colleges.filter(x => x !== id) : [id, ...current.colleges].slice(0, MAX_SAVED)}));
-  const toggleUniversity = (id: string) =>
-    setSaved(current => ({...current, universities: current.universities.includes(id) ? current.universities.filter(x => x !== id) : [id, ...current.universities].slice(0, MAX_SAVED)}));
+  const {saved, loaded} = useSyncExternalStore(watch, () => store, () => ON_THE_SERVER);
   return {saved, loaded, update, toggleCollege, toggleUniversity};
 }
 
@@ -131,62 +156,9 @@ export function ProfileNote({saved, summary}: {saved: Saved; summary: ProfileSum
     <p className="cx-saved-note">
       <strong>{who}, saved on this device:</strong> {parts.length ? parts.join(' · ') : 'no scores yet'}
       {listed ? ` · ${listed} saved` : ''}.{' '}
-      <a className="inline-link" href="/?resume=1">{summary?.activities ? 'Edit profile' : 'Add grades and activities'}</a>
+      <a className="inline-link" href="/fit?resume=1">{summary?.activities ? 'Edit profile' : 'Add grades and activities'}</a>
       {' · '}
-      <a className="inline-link" href="/?delete=1">Delete</a>
+      <a className="inline-link" href="/fit?delete=1">Delete</a>
     </p>
-  );
-}
-
-export function SiteHeader({active}: {active?: 'colleges' | 'universities' | 'scholarships'}) {
-  const [light, setLight] = useState(true);
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(THEME_KEY) === 'dark') setLight(false);
-    } catch {
-      // Default to the light theme.
-    }
-  }, []);
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', !light);
-  }, [light]);
-  const toggle = () => {
-    const next = !light;
-    setLight(next);
-    try {
-      localStorage.setItem(THEME_KEY, next ? 'light' : 'dark');
-    } catch {
-      // Ignore storage errors.
-    }
-  };
-  return (
-    <header className="topbar">
-      <a className="brand" href="/" aria-label={`${BRAND.name} home`}>
-        <img className="brand-logo" src={BRAND.logo} alt={BRAND.logoAlt} width={192} height={92} />
-      </a>
-      <div className="top-right">
-        <a className={`quiet cx-nav${active === 'universities' || active === 'colleges' ? ' cx-nav-active' : ''}`} href="/universities" aria-current={active === 'universities' || active === 'colleges' ? 'page' : undefined}>
-          <Globe2 size={16} /> Universities
-        </a>
-        <a className={`quiet cx-nav${active === 'scholarships' ? ' cx-nav-active' : ''}`} href="/scholarships" aria-current={active === 'scholarships' ? 'page' : undefined}>
-          <Landmark size={16} /> Scholarships
-        </a>
-        <button className="icon-button" onClick={toggle} aria-label={light ? 'Use dark theme' : 'Use light theme'}>
-          {light ? <Moon size={19} /> : <Sun size={19} />}
-        </button>
-      </div>
-    </header>
-  );
-}
-
-export function SiteFooter() {
-  return (
-    <footer className="footer">
-      <span>© {new Date().getFullYear()} {BRAND.name}</span>
-      <div>
-        <a className="cx-footer-link" href="/">Find my college fit</a>
-        <span>Data: U.S. Department of Education College Scorecard, colleges’ Common Data Sets and OpenAlex.</span>
-      </div>
-    </footer>
   );
 }

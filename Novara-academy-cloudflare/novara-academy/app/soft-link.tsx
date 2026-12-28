@@ -1,0 +1,24 @@
+'use client';
+import {useRouter} from 'next/navigation';
+import type {ComponentProps} from 'react';
+
+// A link that swaps the page without loading everything again. (The <Link> of vinext 1.0.0-beta.5 fails in the
+// production build; its router works.) `scroll={false}` keeps the page where it is, so a menu stays under the
+// pointer. `onChoose` handles the click without leaving the page, and returns false when the link leads elsewhere.
+export function SoftLink({href, onChoose, scroll = true, onClick, children, ...rest}: {href: string; onChoose?: () => boolean; scroll?: boolean} & ComponentProps<'a'>) {
+  const router = useRouter();
+  return (
+    <a
+      {...rest}
+      href={href}
+      onClick={event => {
+        onClick?.(event);
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; // new tab or window
+        event.preventDefault();
+        if (!onChoose?.()) router.push(href, {scroll});
+      }}
+    >
+      {children}
+    </a>
+  );
+}

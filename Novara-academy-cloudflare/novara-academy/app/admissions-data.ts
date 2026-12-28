@@ -21,6 +21,8 @@ export type AdmissionsInfo = {
   // Where students apply: the university's own website, the Common App, UCAS, a government portal...
   applyVia?: string;
   rounds: string[];
+  // The same closing dates for the deadlines page. Leave a round out while its date is not published.
+  dates?: {date: string; plan: string}[];
   english: string;
   ieltsMin?: number;
   // A published SAT minimum or reference score, with what the university says about it.
@@ -50,6 +52,9 @@ export const ADMISSIONS: Record<string, AdmissionsInfo> = {
       'Priority round: apply by Nov 25, 2026',
       'Rolling admissions from Nov 26, 2026, with offers from late December 2026',
       'Applications close June 30, 2027',
+    ],
+    dates: [
+      {date: '2027-06-30', plan: 'Applications close (offers go out from December)'},
     ],
     english: 'IELTS Academic 6.0 overall, or another accepted test such as TOEFL, Duolingo or PTE',
     ieltsMin: 6,
@@ -121,6 +126,9 @@ export const ADMISSIONS: Record<string, AdmissionsInfo> = {
       'Regular round: Jan 7, 2027',
       'After that, only if places are still available',
     ],
+    dates: [
+      {date: '2027-01-07', plan: 'Regular round'},
+    ],
     english: 'IELTS Academic 6.0 overall, TOEFL iBT 80, or SAT Evidence-Based Reading and Writing 590',
     ieltsMin: 6,
     tests: 'SAT/AP, A-levels, IB or a national school-leaving qualification. CUHK publishes reference scores for the main qualifications.',
@@ -155,6 +163,9 @@ export const ADMISSIONS: Record<string, AdmissionsInfo> = {
       'Late round: Apr 18, 2027 (very few scholarships, no conditional offers)',
       'English test result due by May 28, 2027 (all times China time)',
     ],
+    dates: [
+      {date: '2027-03-07', plan: 'Regular round'},
+    ],
     english: 'An accepted English test such as IELTS or TOEFL; see CUHK-Shenzhen’s English requirements page. The result is due by May 28, 2027.',
     tests: 'High-school results with SAT, ACT, AP, IB, A-levels or a national qualification. An interview can be part of the review.',
     scholarships: [
@@ -186,6 +197,9 @@ export const ADMISSIONS: Record<string, AdmissionsInfo> = {
       'Apply by Nov 25, 2026 (noon, Hong Kong time) to be reviewed first; offers from December 2026',
       'After that, applications are reviewed as they arrive until Aug 25, 2027',
     ],
+    dates: [
+      {date: '2027-08-25', plan: 'Applications close (reviewed as they arrive)'},
+    ],
     english: 'IELTS Academic 6.5 overall in one sitting, or another accepted proof such as TOEFL',
     ieltsMin: 6.5,
     tests: 'SAT/AP, A-levels, IB or a national qualification. HKU lists the lowest results it accepts by country and qualification.',
@@ -216,6 +230,9 @@ export const ADMISSIONS: Record<string, AdmissionsInfo> = {
       'Early round: Nov 15, 2026, with results in December 2026',
       'Main round: Jan 15, 2027, with results from February to May 2027',
       'Some programmes still accept applications after that',
+    ],
+    dates: [
+      {date: '2027-01-15', plan: 'Main round'},
     ],
     english: 'IELTS Academic 6.5 overall, or TOEFL iBT 79 (4.5 out of 6 for tests taken from Jan 21, 2026)',
     ieltsMin: 6.5,
@@ -261,6 +278,11 @@ export const ADMISSIONS: Record<string, AdmissionsInfo> = {
       'Second round: Mar 31, 2027',
       'Third round: May 31, 2027 (all Beijing time)',
     ],
+    dates: [
+      {date: '2026-12-31', plan: 'First round'},
+      {date: '2027-03-31', plan: 'Second round'},
+      {date: '2027-05-31', plan: 'Third round'},
+    ],
     english: 'IELTS Academic 6.5 overall, TOEFL iBT 79 (4.5 out of 6 from Jan 21, 2026), SAT Evidence-Based Reading and Writing 590, ACT 24 in English and Reading, or PTE Academic 62',
     ieltsMin: 6.5,
     tests: 'High-school results, then an online interview if your documents pass. Five programmes: Computer Science, Data Science, Materials Science and Engineering, Intelligent Manufacturing Engineering, and Energy Science and Engineering.',
@@ -292,6 +314,9 @@ export const ADMISSIONS: Record<string, AdmissionsInfo> = {
     applicationFee: 'None: BNBU’s international office says undergraduate applicants have paid no application fee since 2021',
     applyVia: 'BNBU’s own international application portal at applyintl.bnbu.edu.cn, not the Common App',
     rounds: ['Apply by May 15, 2027. Scholarships go first come, first served, so applying early matters.'],
+    dates: [
+      {date: '2027-05-15', plan: 'Applications close (scholarships go first come, first served)'},
+    ],
     english: 'All programmes are taught in English; BNBU lists the accepted English proof on its admission requirements page',
     tests: 'High-school results (international curricula such as IB are accepted), then an interview with the academic division.',
     scholarships: [
@@ -361,6 +386,9 @@ export const ADMISSIONS: Record<string, AdmissionsInfo> = {
     rounds: [
       'Early track (Spring or Fall 2027): closed Oct 22, 2026',
       'Regular track (Fall 2027): apply by Jan 14, 2027 (Korea time)',
+    ],
+    dates: [
+      {date: '2027-01-14', plan: 'Regular track'},
     ],
     english: 'Proof of English such as TOEFL or IELTS; KAIST’s 2027 guide gives the minimums',
     tests: 'A document review of your high-school record and a recommendation letter; KAIST contacts you if an interview is needed.',
