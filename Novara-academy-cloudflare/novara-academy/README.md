@@ -17,6 +17,8 @@ The product has two explicitly different result modes:
 
 The **College Explorer** (`/colleges`) searches US four-year colleges with live U.S. Department of Education College Scorecard data: acceptance rate, SAT and ACT middle 50%, test policy, size, international share, cost, graduation rate and earnings. Students filter by state, acceptance rate, size and public/private, and can enter an SAT score to see a conservative reach / target / likely guide. Each college has its own page at `/colleges/<id>`. Quick categories: All US colleges, Top USA (admission rate under 10%), Ivy League and My list.
 
+The **Common Data Set explorer** (`/colleges/cds`) shows what 116 US colleges say about themselves in the Common Data Set (CDS), the official form colleges fill in every year, and puts the numbers for international students first: their admission rate next to the rate for everyone, how many get aid from the college, how much, and the price of a year. Students filter and sort the table, put 2 to 8 colleges side by side, or look up any question of the form for all colleges. The page of each of these colleges has all its answers, with a link to the official file.
+
 The **University Explorer** (`/universities`) covers more than 30,000 universities in 200 countries with open OpenAlex data. Students search in any language, filter by country or region, and use quick categories (Top Asia, Top Europe, Middle East, Hong Kong, China, South Korea, Japan, Singapore, United Kingdom, Turkey, Uzbekistan). "Top" means most research citations, which measures research strength, not teaching quality or selectivity. Each university page (`/universities/<OpenAlex id>`) shows its rank in its country and worldwide by citations, research strengths, related campuses, a "Your chances here" box and, where checked by hand, an **Admissions and money** section: tuition, living costs, application fee, rounds, English and test requirements, and every scholarship marked as *considered automatically* or *separate application*, with official sources and the month it was checked (`app/admissions-data.ts`).
 
 **Nothing is typed twice.** The questionnaire profile (grades, SAT, IELTS, activities, essay, AI report) is saved in the browser's localStorage from the first answer, with no sign-in. Returning students see "Welcome back" on the home page with their saved profile and one button to their results or the step where they stopped. Every explorer and university page reads the same profile: SAT and IELTS typed anywhere update it everywhere, and starred universities (US and worldwide) form one My list. "Delete" on any page opens the home page's delete dialog, which removes everything. Data stays on the device and is never sent to the server; a different device or browser starts empty.
@@ -76,6 +78,29 @@ The College Explorer needs a free College Scorecard key.
 1. Sign up at https://api.data.gov/signup/ and copy the key from the confirmation email.
 2. In Cloudflare, open Workers & Pages → `novara-academy` → Settings → Variables and Secrets, and add a **Secret** named `SCORECARD_API_KEY`.
 3. Never commit the key. Without it the Worker falls back to `DEMO_KEY`, which allows only a handful of requests per hour, so the explorer will often show "busy".
+
+## Common Data Set explorer
+
+73,715 answers to the 1,089 questions of the form, read from the official files in December 2026. 112 files are for 2025–26, three for 2024–25 (Boston College, Brown, Grinnell) and one for 2023–24 (Holy Cross).
+
+**How the data was made.** Each college publishes its own file: 100 PDFs, 15 Excel files and one web page. Scripts written with AI assistance read the form fields, cells or page text and gave every answer the code of its question, such as `C.125`. Totals in the form were then used as a check. Four scanned files were read from pictures of the pages. Answers from PDFs keep their page number, and every answer has one of these marks:
+
+| Mark | Meaning | Answers |
+| --- | --- | --- |
+| `e` | Read from a form field or an Excel cell | 31,946 |
+| `v` | Read from the page, and the totals add up | 15,875 |
+| `p` | Read from the page, with no total to check it against | 25,164 |
+| `u` | Not clear in the file, or the file does not add up. Shown with a **?** | 730 |
+
+`X.` codes are worked out from the answers, for example `X.intl_admit_rate` = admitted ÷ applied. 28 mistakes in the official files are shown next to the answers.
+
+**Files.** `app/cds-data` holds the data and the table definitions (`schema.sql`). `app/cds-layout.ts` says where each question goes on the page, `app/cds-lib.ts` formats, filters and sorts, and `app/cds-store.ts` loads the database for `app/api/cds/route.ts`.
+
+**Database.** The answers are served from the `DATA_DB` D1 database. Nobody has to run SQL: after a deploy with new data, the first visitors' requests copy the files into it, a few parts at a time. While that runs, the API answers 202 and the page asks again, which takes a few seconds once.
+
+**To correct an answer:** change it in `answers-N.json`, and in `key-values.json` if its code is there too. Then change `version` in `manifest.json` to any new text, run `pnpm run test`, and deploy. The tests compare the files with each other.
+
+**Limits.** The data does not update by itself; colleges publish a new file every year. Only a part of the UNC Chapel Hill and Wesleyan data is in. "International" means nonresidents, as in the form. Berea, Colby and Fordham had no recent file that could be read.
 
 ## Admissions and scholarships for every university
 
@@ -138,6 +163,7 @@ Verification confirms email ownership for the current UI session. It does not cr
 ## Validation and known limits
 
 - The College Explorer update passed the unit tests (`pnpm run test`) and a syntax check, but it was written without installed dependencies, so its first full TypeScript check and production build run on Cloudflare. Check the build log after merging.
+- The Common Data Set update passed the unit tests, the production build and a click-through of the built Worker with a local database. The marks described above say how each answer was read and checked; confirm important numbers in the official file.
 - University Explorer limits: OpenAlex covers research institutions, so a few teaching-only colleges may be missing, and ranks by citations favour large research universities. Admissions and scholarship details exist only for universities checked by hand; other pages say so instead of guessing. Saved data lives in one browser on one device.
 - College Explorer limits: US four-year colleges only. Colleges with fewer than 300 undergraduates are hidden unless the student searches by name. Scorecard figures can lag one to two years. The SAT middle 50% adds the two section ranges. The reach / target / likely guide uses only the SAT and the admission rate, and any college admitting under 15% is always a reach.
 - Offline email integration tests execute real SQLite statements with a mocked delivery provider. They check verification, reuse, expired codes, attempt limits, resend limits, origin rejection and missing configuration.

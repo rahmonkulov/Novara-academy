@@ -1,0 +1,5 @@
+{
+ "percent": "B.429-432 B.529-532 B.2203 C.901-902 C.932-987 C.1001-1006 C.1101-1130 C.1202 F.101-106 F.109-114 G.402 H.209 H.222 H.235 H.506-510 J.101-220 X.admit_rate X.yield X.intl_admit_rate X.intl_share X.intl_aided_share X.grad_rate X.class_under_20 X.class_50_plus X.ed_admit_rate X.waitlist_rate",
+ "money": "C.1302 C.1711 G.101-120 G.501-513 G.601-605 H.105-127 H.210-213 H.223-226 H.236-239 H.2A02 H.2A04 H.2A06 H.2A08 H.2A10 H.2A12 H.511-515 H.605-606 X.tuition_intl X.fees_intl X.food_housing X.cost_intl",
+ "month": "C.8E01 C.1402 C.1404 C.1602 C.1605 C.1702 C.1709 C.2102 C.2104 C.2106 C.2108 C.2202 C.2204 D.901 D.903 D.905 D.907 D.909 D.911 D.913 D.915 D.917 D.919 D.921 D.923 D.925 D.927 D.929 D.931 H.902 H.905 H.1002 H.1005 H.1101"
+}
