@@ -2,6 +2,8 @@ import {redirect} from 'next/navigation';
 import {ArrowRight} from 'lucide-react';
 import {allDeadlines, UNIVERSITIES} from './all-deadlines';
 import collegeRows from './cds-data/colleges.json';
+import {readFeed} from './community/posts';
+import {visit} from './community/visit';
 import {COLLEGE_DATES} from './deadlines-data';
 import {addDays, monthDay, upcoming} from './deadlines';
 import {GOVERNMENT_SCHOLARSHIPS} from './government-scholarships';
@@ -9,6 +11,7 @@ import {ClosingNext} from './home/closing-next';
 import facts from './home/facts.json';
 import {Hero} from './home/hero';
 import {StartBand} from './home/start-band';
+import {Talk} from './home/talk';
 import {Count, GapChart, PayBars} from './home/visuals';
 import {IVY, IVY_TITLE, LOW} from './rankings/ivy';
 import {SlopeChart} from './rankings/slope-chart';
@@ -47,6 +50,7 @@ export default async function Home({searchParams}: {searchParams: Promise<Record
 
   const today = new Date().toISOString().slice(0, 10);
   const deadlines = upcoming(allDeadlines(), addDays(today, -1)); // somewhere it is still yesterday
+  const talk = await visit((db, reader) => readFeed(db, {tab: 'popular', most: 4}, reader));
 
   return (
     <div className="home">
@@ -122,6 +126,8 @@ export default async function Home({searchParams}: {searchParams: Promise<Record
         </section>
 
         <StartBand />
+
+        <Talk posts={talk?.posts ?? []} />
 
         <section className="origin wrap" aria-labelledby="origin-title">
           <h2 id="origin-title">Where the numbers come from</h2>

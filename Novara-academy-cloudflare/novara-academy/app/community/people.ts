@@ -1,0 +1,163 @@
+// Accounts: signing in, the name, My list and leaving. Server only.
+//
+// What is kept of a person: the name they chose, a code made from the number of their Google account, what they wrote
+// and voted, and My list. The email is only looked at while they sign in.
+import {Refusal, digest, now, randomCode} from './db';
+import type {GoogleUser} from './google';
+import {cleanLine, nameKey, nameProblem, placeKey} from './rules';
+
+export const COOKIE = '__Host-novara';
+const DAYS = 180;
+const MOST_STARS = 60;
+
+// The email of the owner of the site, as a code. Their account checks requests and reports (/admin).
+const OWNER = 'a581a81b7cbc0883bf4b8d4484619e3f10d624606f9d20b2beac809a44d29173';
+
+export type Person = {id: string; name: string; admin: boolean; created: number; seen: number; mail: string};
+
+export const tokenOf = (req: Request): string | undefined => new RegExp(`(?:^|;\\s*)${COOKIE}=([a-z0-9]+)`).exec(req.headers.get('cookie') ?? '')?.[1];
+const cookie = (value: string, seconds: number) => `${COOKIE}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
+export const NO_COOKIE = cookie('', 0);
+
+export async function personOf(db: D1Database, token: string | undefined): Promise<Person | null> {
+  if (!token) return null;
+  const row = await db
+    .prepare('SELECT p.id, p.name, p.admin, p.created, p.seen, s.mail FROM sessions s JOIN people p ON p.id = s.person WHERE s.token = ? AND s.expires > ? AND p.banned = 0')
+    .bind(await digest(token), now())
+    .first<Omit<Person, 'admin'> & {admin: number}>();
+  return row && {...row, admin: row.admin === 1};
+}
+
+// Signs in. A person who is new has to choose a name first: then the answer has only a suggestion, and nothing is kept.
+export async function enter(db: D1Database, user: GoogleUser, wanted: unknown): Promise<{cookie: string} | {suggestion: string}> {
+  const [google, mail] = await Promise.all([digest(`google:${user.id}`), user.email ? digest(user.email) : '']);
+  const at = now();
+  const find = () => db.prepare('SELECT id, banned FROM people WHERE google = ?').bind(google).first<{id: string; banned: number}>();
+  let person = await find();
+  if (!person) {
+    const name = cleanLine(wanted);
+    if (!name) return {suggestion: nameProblem(user.firstName) ? '' : user.firstName};
+    await takeName(db, name, async key => {
+      await db
+        .prepare('INSERT INTO people (id, google, name, name_key, seen, created) VALUES (?1, ?2, ?3, ?4, ?5, ?5) ON CONFLICT DO NOTHING')
+        .bind(randomCode(12), google, name, key, at)
+        .run();
+    });
+    person = await find();
+    if (!person) throw new Refusal('Someone else has this name. Add a letter or a number.', 409);
+  }
+  if (person.banned) throw new Refusal('This account is closed because it broke the rules.', 403);
+  const token = randomCode(40);
+  await db.batch([
+    db.prepare('INSERT INTO sessions (token, person, mail, expires) VALUES (?, ?, ?, ?)').bind(await digest(token), person.id, mail, at + DAYS * 86400),
+    db.prepare('UPDATE people SET admin = ? WHERE id = ?').bind(mail === OWNER ? 1 : 0, person.id),
+    ...['sessions', 'uses'].map(table => db.prepare(`DELETE FROM ${table} WHERE expires < ?`).bind(at)),
+  ]);
+  return {cookie: cookie(token, DAYS * 86400)};
+}
+
+async function takeName(db: D1Database, name: string, take: (key: string) => Promise<void>, own = '') {
+  const problem = nameProblem(name);
+  if (problem) throw new Refusal(problem);
+  const key = nameKey(name);
+  const taken = await db.prepare('SELECT 1 AS x FROM people WHERE name_key = ? AND id <> ?').bind(key, own).first();
+  if (taken) throw new Refusal('Someone else has this name. Add a letter or a number.', 409);
+  await take(key);
+}
+
+export const rename = (db: D1Database, person: Person, wanted: unknown): Promise<void> => {
+  const name = cleanLine(wanted);
+  return takeName(db, name, async key => {
+    await db.prepare('UPDATE people SET name = ?, name_key = ? WHERE id = ?').bind(name, key, person.id).run();
+  }, person.id);
+};
+
+export const exit = async (db: D1Database, token: string | undefined): Promise<void> => {
+  if (token) await db.prepare('DELETE FROM sessions WHERE token = ?').bind(await digest(token)).run();
+};
+
+// --- My list ---------------------------------------------------------------------------------------------------
+
+const isPage = (page: unknown): page is string => typeof page === 'string' && placeKey(page) !== null;
+
+export async function stars(db: D1Database, person: Person): Promise<string[]> {
+  const {results} = await db.prepare('SELECT page FROM stars WHERE person = ? ORDER BY added DESC').bind(person.id).all<{page: string}>();
+  return results.map(row => row.page);
+}
+
+// Puts pages on the list, the first one on top, or takes them off.
+export async function star(db: D1Database, person: Person, pages: unknown, on: boolean): Promise<void> {
+  const known = (Array.isArray(pages) ? pages : []).filter(isPage).slice(0, MOST_STARS);
+  if (!known.length) return;
+  if (!on) {
+    await db.prepare('DELETE FROM stars WHERE person = ? AND page IN (SELECT value FROM json_each(?))').bind(person.id, JSON.stringify(known)).run();
+    return;
+  }
+  // `added` is in milliseconds, so two stars in one second keep their order. json_each counts the rows from 0.
+  await db.batch([
+    db.prepare("INSERT INTO stars (person, page, place, added) SELECT ?1, value ->> 0, value ->> 1, ?2 - key FROM json_each(?3) WHERE true ON CONFLICT DO NOTHING")
+      .bind(person.id, Date.now(), JSON.stringify(known.map(page => [page, placeKey(page)]))),
+    db.prepare(`DELETE FROM stars WHERE person = ?1 AND page NOT IN (SELECT page FROM stars WHERE person = ?1 ORDER BY added DESC LIMIT ${MOST_STARS})`).bind(person.id),
+  ]);
+}
+
+// --- What the header knows -------------------------------------------------------------------------------------
+
+export type Office = {place: string; name: string; sign: string; website: string; job: string};
+export type Claim = {id: string; place: string; name: string; status: string; code: string; email: string; byGoogle: number};
+export type Me = {name: string; admin: boolean; created: number; offices: Office[]; pages: string[]; unread: number; claims: Claim[]; waiting: number};
+
+export async function meOf(db: D1Database, person: Person): Promise<Me> {
+  const [offices, pages, unread, claims, waiting] = await db.batch([
+    db.prepare('SELECT o.place, l.name, l.sign, l.website, o.job FROM officials o JOIN places l ON l.id = o.place WHERE o.person = ? ORDER BY l.name').bind(person.id),
+    db.prepare('SELECT page FROM stars WHERE person = ? ORDER BY added DESC').bind(person.id),
+    db.prepare("SELECT count(*) AS n FROM answers WHERE reader = ? AND created > ? AND status = 'ok'").bind(person.id, person.seen),
+    db.prepare("SELECT c.id, c.place, l.name, c.status, c.code, c.email, c.by_google AS byGoogle FROM claims c JOIN places l ON l.id = c.place WHERE c.person = ? AND c.status <> 'yes' ORDER BY c.created DESC LIMIT 5").bind(person.id),
+    // Work that waits for the owner: requests of universities, posts that were reported, letters
+    db.prepare(`SELECT CASE WHEN ?1 THEN (SELECT count(*) FROM claims WHERE status = 'waiting') + (SELECT count(DISTINCT item) FROM reports) + (SELECT count(*) FROM messages) ELSE 0 END AS n`).bind(person.admin ? 1 : 0),
+  ]);
+  const count = (answer: D1Result) => (answer.results[0] as {n: number}).n;
+  return {
+    name: person.name,
+    admin: person.admin,
+    created: person.created,
+    offices: offices.results as Office[],
+    pages: (pages.results as {page: string}[]).map(row => row.page),
+    unread: count(unread),
+    claims: claims.results as Claim[],
+    waiting: count(waiting),
+  };
+}
+
+export async function markSeen(db: D1Database, person: Person): Promise<void> {
+  await db.prepare('UPDATE people SET seen = ? WHERE id = ?').bind(now(), person.id).run();
+}
+
+// --- Leaving ---------------------------------------------------------------------------------------------------
+
+// Takes away what a person wrote. Answers of others stay readable, and so does what was written for a university,
+// unless `everything` goes.
+export const forget = (db: D1Database, id: string, everything = false): D1PreparedStatement[] =>
+  [
+    `UPDATE answers SET status = 'gone', body = '' WHERE author = ?1${everything ? '' : ' AND official = 0'}`,
+    `UPDATE posts SET answers = (SELECT count(*) FROM answers a WHERE a.post = posts.id AND a.status = 'ok') WHERE id IN (SELECT post FROM answers WHERE author = ?1)`,
+    `UPDATE posts SET status = 'gone', title = '', body = '', link = '' WHERE author = ?1${everything ? '' : ' AND official = 0'}`,
+    "DELETE FROM reports WHERE item IN (SELECT id FROM posts WHERE author = ?1 AND status = 'gone' UNION SELECT id FROM answers WHERE author = ?1 AND status = 'gone')",
+  ].map(statement => db.prepare(statement).bind(id));
+
+export async function leave(db: D1Database, person: Person): Promise<void> {
+  const voted = 'SELECT item FROM votes WHERE person = ?1';
+  await db.batch([
+    ...forget(db, person.id),
+    ...[
+      `UPDATE posts SET score = score - 1 WHERE id IN (${voted})`,
+      `UPDATE answers SET score = score - 1 WHERE id IN (${voted})`,
+      "UPDATE posts SET author = '' WHERE author = ?1",
+      "UPDATE answers SET author = '' WHERE author = ?1",
+      "UPDATE answers SET reader = '' WHERE reader = ?1",
+      ...['votes', 'stars', 'reports', 'claims', 'officials', 'sessions'].map(table => `DELETE FROM ${table} WHERE person = ?1`),
+      'DELETE FROM people WHERE id = ?1',
+    ].map(statement => db.prepare(statement).bind(person.id)),
+    db.prepare("DELETE FROM posts WHERE status = 'gone' AND answers = 0 AND author = ''"),
+  ]);
+}

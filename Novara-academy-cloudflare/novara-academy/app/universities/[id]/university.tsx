@@ -1,6 +1,6 @@
 'use client';
 import {useEffect, useRef, useState} from 'react';
-import {ArrowLeft, BookOpen, ExternalLink, GraduationCap, Info, MessageCircle, ShieldCheck, Sparkles, Target} from 'lucide-react';
+import {ArrowLeft, BookOpen, ExternalLink, GraduationCap, Info, ShieldCheck, Sparkles, Target} from 'lucide-react';
 import {BRAND} from '../../brand';
 import {ProfileNote, SaveButton, useProfileSummary, useSaved, type Saved} from '../../site-chrome';
 import {signOf} from '../../initials';
@@ -13,6 +13,7 @@ import {parseSat} from '../../colleges-lib';
 import {ADMISSIONS, type AdmissionsInfo} from '../../admissions-data';
 import type {ResearchState} from '../../admissions-ai';
 import {scholarshipsFor} from '../../government-scholarships';
+import {AskAbout, OwnWords, useCorner} from '../../community/corner';
 import {campusGroupFor, type CampusGroup} from '../../campuses';
 import {UniversityRanks} from '../../how-it-ranks';
 import {LeidenCredit, QsBadge, QsCredit} from '../../qs-credit';
@@ -344,6 +345,7 @@ export function UniversityPage({id, today}: {id: string | null; today: string}) 
       .finally(() => setBusy(false));
   };
 
+  const corner = useCorner(university?.id ?? null);
   const info = research?.status === 'ready' ? research.info : undefined;
   const place = university ? [...new Set([university.city, university.country].filter(Boolean))].join(', ') : '';
 
@@ -376,6 +378,8 @@ export function UniversityPage({id, today}: {id: string | null; today: string}) 
                 {university.countryCode === 'US' && <a className="secondary" href={`/colleges?q=${encodeURIComponent(university.name)}`}><GraduationCap size={16} /> US admissions data</a>}
               </div>
             </section>
+
+            <OwnWords corner={corner} name={university.name} />
 
             {ADMISSIONS[university.id]?.dates && <UniversitySeason id={university.id} name={university.name} dates={ADMISSIONS[university.id].dates!} checked={ADMISSIONS[university.id].checked} today={today} />}
 
@@ -416,11 +420,7 @@ export function UniversityPage({id, today}: {id: string | null; today: string}) 
               </section>
             )}
 
-            <section className="wx-students" aria-labelledby="students-title">
-              <h3 className="wx-subtitle" id="students-title"><MessageCircle size={16} /> What students say</h3>
-              <p className="helper">Reviews written by students on {BRAND.short} are coming. Until then, read what real students say about {university.name} on Reddit.</p>
-              <a className="secondary" href={`https://www.reddit.com/search/?q=${encodeURIComponent(`"${university.name}"`)}`} target="_blank" rel="noopener noreferrer">Student discussions on Reddit <ExternalLink size={16} /></a>
-            </section>
+            <AskAbout corner={corner} page={university.id} name={university.name} reddit />
 
             {university.related.length > 0 && (
               <section className="wx-related" aria-label="Related campuses and universities">

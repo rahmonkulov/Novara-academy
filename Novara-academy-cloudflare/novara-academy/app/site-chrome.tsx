@@ -77,8 +77,29 @@ function change(patch: Partial<Saved>) {
 
 const toggled = <T,>(list: T[], item: T): T[] => (list.includes(item) ? list.filter(x => x !== item) : [item, ...list].slice(0, MAX_SAVED));
 const update = (patch: Partial<Scores>) => change(patch);
-export const toggleCollege = (id: number) => change({colleges: toggled(store.saved.colleges, id)});
-export const toggleUniversity = (id: string) => change({universities: toggled(store.saved.universities, id)});
+export function toggleCollege(id: number) {
+  change({colleges: toggled(store.saved.colleges, id)});
+  onStar?.(`us-${id}`, store.saved.colleges.includes(id));
+}
+export function toggleUniversity(id: string) {
+  change({universities: toggled(store.saved.universities, id)});
+  onStar?.(id, store.saved.universities.includes(id));
+}
+
+// With an account My list is the same on every device. community/me.ts keeps the two in step: it hears of every star
+// here, and puts the list of the account in place of the one on this device.
+let onStar: ((page: string, on: boolean) => void) | null = null;
+export const hearStars = (listener: typeof onStar) => void (onStar = listener);
+export const savedPages = (): string[] => {
+  const {colleges, universities} = readSaved();
+  return [...colleges.map(id => `us-${id}`), ...universities];
+};
+export function setSavedPages(pages: string[]) {
+  const colleges = pages.filter(page => page.startsWith('us-')).map(page => Number(page.slice(3)));
+  const universities = pages.filter(page => !page.startsWith('us-'));
+  const {saved} = store.loaded ? store : {saved: readSaved()};
+  if (String(colleges) !== String(saved.colleges) || String(universities) !== String(saved.universities)) change({...saved, colleges, universities});
+}
 
 export function useSaved() {
   const {saved, loaded} = useSyncExternalStore(watch, () => store, () => ON_THE_SERVER);

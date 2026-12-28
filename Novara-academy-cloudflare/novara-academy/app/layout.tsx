@@ -1,6 +1,7 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import './site.css';
+import './community.css';
 import {BRAND} from './brand';
 
 const description = 'Admission rates, real prices, aid for international students and this year’s deadlines, from official data. For students applying from anywhere.';
