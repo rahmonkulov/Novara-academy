@@ -13,13 +13,13 @@ export const metadata: Metadata = {
   description,
   icons: {icon: '/favicon.svg', shortcut: '/favicon.svg', apple: '/icon-180.png'},
   manifest: '/manifest.webmanifest',
-  appleWebApp: {capable: true, title: 'Novara', statusBarStyle: 'black-translucent'},
+  appleWebApp: {capable: true, title: 'Novara', statusBarStyle: 'default'},
   openGraph: {type: 'website', siteName: BRAND.name, title: 'Every light is a university', description, images: [{url: '/share.jpg', width: 1200, height: 630}]},
   twitter: {card: 'summary_large_image'},
 };
 
-// The page goes under the round corners of a phone, and the bars of the community leave room for them. With the keyboard
-// open the page gets smaller, so nothing hides behind it.
+// The page goes to the edges of a phone: the bars at the bottom leave room for its round corners, and the body for its
+// notch when it lies on the side (hub.css). With the keyboard open the page gets smaller, so nothing hides behind it.
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,

@@ -60,7 +60,7 @@ h1,h2,h3{font-family:var(--display);text-wrap:balance}
 @media(max-width:1160px){
 .sh-nav{display:none}.sh-end{margin-left:auto}.sh-burger{display:grid}
 .sh-locked,.sh-locked body{overflow:hidden}
-.sh-sheet:not([hidden]){display:block;position:fixed;inset:0;z-index:-1;padding:96px 24px 40px;overflow-y:auto;overscroll-behavior:contain;background:var(--background);color:var(--foreground);animation:sh-fade .18s}
+.sh-sheet:not([hidden]){display:block;position:fixed;inset:0;z-index:-1;padding:96px max(24px,env(safe-area-inset-right)) 40px max(24px,env(safe-area-inset-left));overflow-y:auto;overscroll-behavior:contain;background:var(--background);color:var(--foreground);animation:sh-fade .18s}
 .sh-sheet nav{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding-bottom:28px;border-bottom:1px solid var(--border)}
 .sh-big{gap:12px;min-height:54px;padding:0;font-family:var(--display);font-size:32px;font-weight:700;letter-spacing:-.03em}.sh-big:hover{background:none}
 .sh-big .sh-count{height:26px;min-width:26px;border-radius:13px;font-family:Inter,sans-serif;font-size:14px;letter-spacing:0}
