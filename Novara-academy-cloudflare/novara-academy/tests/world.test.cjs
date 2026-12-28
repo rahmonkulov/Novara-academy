@@ -4,10 +4,12 @@ function load(file,deps={},globals={}){const exports={};vm.runInNewContext(ts.tr
 const colleges=load('app/colleges-lib.ts');
 const lib=load('app/world-lib.ts',{'/colleges-lib':colleges});
 const plain=value=>JSON.parse(JSON.stringify(value));
+const qs=load('app/qs.ts',{'/qs-2027.json':{__esModule:true,default:JSON.parse(fs.readFileSync('app/rankings-data/qs-2027.json','utf8'))},'/world-lib':lib});
+const worldQs=load('app/world-qs.ts',{'/qs':qs,'/world-lib':lib});
 
 test('world queries keep only known values, in any script',()=>{
   const query=lib.parseWorldQuery(new URLSearchParams('q=香港科技大学<script>&country=hk&region=mars&sort=evil&page=-3&list=saved&ids=I200769079,I200769079,bad,I1'));
-  assert.deepEqual(plain(query),{q:'香港科技大学 script',country:'HK',region:'',sort:'impact',page:0,list:'saved',ids:['I200769079']});
+  assert.deepEqual(plain(query),{q:'香港科技大学 script',country:'HK',region:'',sort:'qs',page:0,list:'saved',ids:['I200769079']});
   assert.equal(lib.parseWorldQuery(new URLSearchParams('page=99999')).page,lib.WORLD_MAX_PAGE);
   assert.equal(lib.parseWorldQuery(new URLSearchParams('country=USA')).country,'');
   assert.equal(lib.parseWorldQuery(new URLSearchParams('list=ivy')).list,'');
@@ -29,7 +31,7 @@ test('OpenAlex list URLs filter to universities and the chosen place',()=>{
   assert.equal(p.get('sort'),'works_count:desc');
   assert.equal(p.get('page'),'3');
   assert.equal(p.get('per_page'),String(lib.WORLD_PER_PAGE));
-  assert.match(p.get('select'),/^id,display_name,/);
+  assert.match(p.get('select'),/^id,ror,display_name,/);
   const middleEast=new URL(lib.buildWorldListUrl(lib.parseWorldQuery(new URLSearchParams('region=middle_east')))).searchParams;
   assert.equal(middleEast.get('filter'),'type:education,country_code:AE|SA|QA|KW|BH|OM|JO|LB|IL|IQ|IR|TR|EG');
   assert.equal(middleEast.get('sort'),'cited_by_count:desc');
@@ -87,12 +89,12 @@ test('university pages send the OpenAlex key, and ranks that failed are fetched 
   const fetcher=async(url,init)=>{
     calls.push({url:String(url),auth:init.headers.Authorization});
     const u=new URL(url);const filter=u.searchParams.get('filter')||'';
-    if(u.pathname.endsWith('/I200769079'))return json({id:'https://openalex.org/I200769079',display_name:'HKUST',geo:{city:'Hong Kong',country:'Hong Kong',country_code:'HK'},cited_by_count:1000});
+    if(u.pathname.endsWith('/I200769079'))return json({id:'https://openalex.org/I200769079',ror:'https://ror.org/00q4vv597',display_name:'HKUST',geo:{city:'Hong Kong',country:'Hong Kong',country_code:'HK'},cited_by_count:1000});
     if(filter.includes('cited_by_count')){if(ranksDown)return json({error:'Rate limit exceeded'},429);return json({meta:{count:filter.includes('country_code')?3:51}})}
-    return json({meta:{count:1},results:[{id:'https://openalex.org/I200769079',display_name:'HKUST'}]});
+    return json({meta:{count:1},results:[{id:'https://openalex.org/I200769079',ror:'https://ror.org/00q4vv597',type:'education',display_name:'HKUST',cited_by_count:1000}]});
   };
   const cache=load('app/server-cache.ts',{},{fetch:fetcher,setTimeout:fn=>setTimeout(fn,0)});
-  const route=load('app/api/universities/route.ts',{'cloudflare:workers':{env:{OPENALEX_API_KEY:'test-key'}},'/world-lib':lib,'/server-cache':cache});
+  const route=load('app/api/universities/route.ts',{'cloudflare:workers':{env:{OPENALEX_API_KEY:'test-key'}},'/world-lib':lib,'/world-qs':worldQs,'/qs':qs,'/server-cache':cache});
   let body=await (await route.GET(new Request('https://novara.test/api/universities?id=I200769079'))).json();
   assert.equal(body.university.name,'HKUST');
   assert.deepEqual(body.ranks,{country:null,world:null});
@@ -103,6 +105,7 @@ test('university pages send the OpenAlex key, and ranks that failed are fetched 
   const list=await (await route.GET(new Request('https://novara.test/api/universities?country=HK'))).json();
   assert.equal(list.total,1);
   assert.equal(list.results[0].id,'I200769079');
+  assert.deepEqual([body.university.qs,list.results[0].qs,list.ranked,list.results.length],['33','33',1,1]);
   assert.ok(calls.every(call=>call.auth==='Bearer test-key'));
   assert.ok(calls.every(call=>!call.url.includes('test-key')));
 });
