@@ -10,8 +10,10 @@ import {SiteFooter} from '../../site-footer';
 import {SiteHeader} from '../../site-header';
 import {loadJson} from '../../load-json';
 import {CollegeCds} from '../../cds-view';
+import {CollegeRanks} from '../../how-it-ranks';
+import {QsCredit} from '../../qs-credit';
 import {
-  DATA_VERSION, OWNERSHIP_LABEL, TEST_POLICY_LABEL, chanceFor, formatCount, formatMoney, formatPercent, formatRate, formatSatRange, formatShare,
+  DATA_VERSION, IVY_LEAGUE_IDS, OWNERSHIP_LABEL, TEST_POLICY_LABEL, chanceFor, formatCount, formatMoney, formatPercent, formatRate, formatSatRange, formatShare,
   parseSat, type CollegeDetail,
 } from '../../colleges-lib';
 
@@ -84,7 +86,7 @@ export function CollegePage({id, season, today}: {id: number | null; season: Sea
           <>
             <section className="cx-detail-head">
               <h1>{college.name}</h1>
-              <p className="cx-where">{place}{ownership ? `. ${ownership}` : ''}</p>
+              <p className="cx-where">{place}{ownership ? `. ${ownership}` : ''}{IVY_LEAGUE_IDS.includes(college.id) ? '. Ivy League' : ''}</p>
               <div className="cx-links">
                 <SaveButton saved={saved.colleges.includes(college.id)} onToggle={() => toggleCollege(college.id)} />
                 {college.website && <a className="secondary" href={college.website} target="_blank" rel="noopener noreferrer">Official website <ExternalLink size={16} /></a>}
@@ -128,11 +130,13 @@ export function CollegePage({id, season, today}: {id: number | null; season: Sea
               </aside>
             </section>
 
+            <CollegeRanks id={college.id} name={college.name} qs={college.qs ?? null} />
+
             <CollegeCds id={college.id} name={college.name} />
 
             <div className="prototype-note cx-source">
               <Info size={18} />
-              <p>Data at the top of this page: <strong>U.S. Department of Education College Scorecard</strong>, latest figures available. The SAT middle 50% adds the two section ranges. Median earnings cover students who received US federal aid. The Common Data Set part comes from the college itself and is often a year or two newer, so the numbers can differ.</p>
+              <p>Data at the top of this page: <strong>U.S. Department of Education College Scorecard</strong>, latest figures available. The SAT middle 50% adds the two section ranges. Median earnings cover students who received US federal aid. The Common Data Set part comes from the college itself and is often a year or two newer, so the numbers can differ. The ranks in the US compare four-year colleges with at least 300 undergraduates. <QsCredit /></p>
             </div>
           </>
         )}

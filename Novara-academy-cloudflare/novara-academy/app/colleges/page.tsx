@@ -6,6 +6,8 @@ import {CollegeCard} from '../explorer-cards';
 import {SAVED, SAVED_HREF, US_LISTS, placeHref, placeName, usListOf, type UsList} from '../explorer-lib';
 import {ExplorerControls, ExplorerShell, SatField, useAddress, useCountries, useTypedSearch} from '../explorer-shell';
 import {loadJson} from '../load-json';
+import {QsCredit} from '../qs-credit';
+import {SoftLink} from '../soft-link';
 import {FilterSelect, useProfileSummary, useSaved, type SelectOption} from '../site-chrome';
 import {US_COUNTRY} from '../world-lib';
 import {
@@ -107,7 +109,7 @@ export default function CollegeExplorer() {
 
       <div className="cx-results-bar" ref={resultsTop}>
         <p aria-live="polite">
-          {loading ? 'Loading colleges…' : error || !data ? '' : `${formatCount(data.total)} ${data.total === 1 ? 'college' : 'colleges'}`}
+          {loading ? 'Loading colleges…' : error || !data ? '' : `${formatCount(data.total)} ${data.total === 1 ? 'college' : 'colleges'}${query.sort === 'qs' && !query.q && !query.list ? ' that QS ranks in the world' : ''}`}
           {hasFilters && !loading && <button type="button" className="inline-link cx-reset" onClick={() => openList(usList)}>Clear filters</button>}
         </p>
         <FilterSelect label="Sort" value={query.sort} onChange={sort => setQuery({...query, sort: sort || DEFAULT_SORT, page: 0})} options={toOptions(SORTS)} compact />
@@ -137,7 +139,7 @@ export default function CollegeExplorer() {
 
       <div className="prototype-note cx-source">
         <Info size={18} />
-        <p>Data: <strong>U.S. Department of Education College Scorecard</strong>, latest figures available, for four-year colleges that report an admission rate. Colleges with fewer than 300 undergraduates appear only when you search by name. Figures can lag a year or two, so confirm on each college’s website. Reach, target and likely use only your SAT and the admission rate; treat them as a rough guide, not a prediction.</p>
+        <p>Data: <strong>U.S. Department of Education College Scorecard</strong>, latest figures available, for four-year colleges that report an admission rate. Colleges with fewer than 300 undergraduates appear only when you search by name. Figures can lag a year or two, so confirm on each college’s website. Reach, target and likely use only your SAT and the admission rate; treat them as a rough guide, not a prediction. <QsCredit /> Great US colleges can be low there or missing: <SoftLink className="inline-link" href="/rankings">see why</SoftLink>.</p>
       </div>
     </ExplorerShell>
   );

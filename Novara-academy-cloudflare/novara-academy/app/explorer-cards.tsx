@@ -1,7 +1,8 @@
 'use client';
 import {ArrowRight} from 'lucide-react';
 import {ADMISSIONS} from './admissions-data';
-import {OWNERSHIP_LABEL, chanceFor, formatCount, formatRate, formatSatRange, formatShare, type College} from './colleges-lib';
+import {IVY_LEAGUE_IDS, OWNERSHIP_LABEL, chanceFor, formatCount, formatRate, formatSatRange, formatShare, type College} from './colleges-lib';
+import {QS, showQs} from './qs-credit';
 import {SaveButton} from './site-chrome';
 import {formatCompact, type WorldUniversity} from './world-lib';
 
@@ -10,6 +11,10 @@ import {formatCompact, type WorldUniversity} from './world-lib';
 function initials(name: string): string {
   const words = name.replace(/^The\s+/i, '').split(/[\s-]+/).filter(word => /^[A-Z]/.test(word));
   return words.slice(0, 3).map(word => word[0]).join('') || name.slice(0, 2).toUpperCase();
+}
+
+function QsBadge({rank}: {rank?: string | null}) {
+  return rank ? <span className="qs-badge" title={QS.name}><span aria-hidden="true">QS</span><span className="sr-only">{QS.name}:</span> {showQs(rank)}</span> : null;
 }
 
 export function CollegeCard({college, sat, saved, onToggle}: {college: College; sat: number | null; saved: boolean; onToggle: () => void}) {
@@ -21,6 +26,7 @@ export function CollegeCard({college, sat, saved, onToggle}: {college: College; 
       <div className="cx-card-top">
         <span className="school-icon" aria-hidden="true">{initials(college.name)}</span>
         <span className="cx-card-actions">
+          <QsBadge rank={college.qs} />
           {chance && <span className={`cx-chance ${chance.tone}`} title={chance.reason}>{chance.label}</span>}
           <SaveButton saved={saved} onToggle={onToggle} compact />
         </span>
@@ -33,6 +39,7 @@ export function CollegeCard({college, sat, saved, onToggle}: {college: College; 
         <div><dt>Undergrads</dt><dd>{formatCount(college.size)}</dd></div>
         <div><dt>International</dt><dd>{formatShare(college.intlShare)}</dd></div>
       </dl>
+      {IVY_LEAGUE_IDS.includes(college.id) && <span className="wx-badge ivy-badge">Ivy League</span>}
       <span className="cx-card-link">View data <ArrowRight size={15} /></span>
     </a>
   );
@@ -45,6 +52,7 @@ export function UniversityCard({university, rank = null, saved, onToggle}: {univ
       <div className="cx-card-top">
         <span className="school-icon" aria-hidden="true">{university.acronym && university.acronym.length <= 6 ? university.acronym : initials(university.name)}</span>
         <span className="cx-card-actions">
+          <QsBadge rank={university.qs} />
           {rank != null && <span className="wx-rank" title="Position in this list by research citations">#{rank.toLocaleString('en-US')}</span>}
           <SaveButton saved={saved} onToggle={onToggle} compact />
         </span>

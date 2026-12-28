@@ -1,0 +1,70 @@
+{
+ "checked": "2026-12-28",
+ "of": 1389,
+ "rows": [
+  {
+   "id": 166027,
+   "name": "Harvard",
+   "qs": 5,
+   "admit": 2,
+   "graduate": 5,
+   "earn": 30
+  },
+  {
+   "id": 215062,
+   "name": "Penn",
+   "qs": 15,
+   "admit": 14,
+   "graduate": 8,
+   "earn": 4
+  },
+  {
+   "id": 190415,
+   "name": "Cornell",
+   "qs": 16,
+   "admit": 30,
+   "graduate": 11,
+   "earn": 20
+  },
+  {
+   "id": 130794,
+   "name": "Yale",
+   "qs": 16,
+   "admit": 5,
+   "graduate": 3,
+   "earn": 25
+  },
+  {
+   "id": 186131,
+   "name": "Princeton",
+   "qs": 27,
+   "admit": 6,
+   "graduate": 1,
+   "earn": 6
+  },
+  {
+   "id": 190150,
+   "name": "Columbia",
+   "qs": 43,
+   "admit": 4,
+   "graduate": 7,
+   "earn": 15
+  },
+  {
+   "id": 217156,
+   "name": "Brown",
+   "qs": 66,
+   "admit": 10,
+   "graduate": 9,
+   "earn": 35
+  },
+  {
+   "id": 182670,
+   "name": "Dartmouth",
+   "qs": 270,
+   "admit": 12,
+   "graduate": 6,
+   "earn": 14
+  }
+ ]
+}

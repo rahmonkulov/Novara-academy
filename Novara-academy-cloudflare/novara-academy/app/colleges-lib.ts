@@ -4,7 +4,7 @@
 
 export const SCORECARD_URL = 'https://api.data.gov/ed/collegescorecard/v1/schools';
 // Bump when filter rules or the response shape change, so cached answers from older versions are not reused.
-export const DATA_VERSION = 3;
+export const DATA_VERSION = 4;
 export const PER_PAGE = 24;
 export const MAX_PAGE = 199;
 // Very small institutions (mostly single-subject religious schools) are hidden unless the student searches by name.
@@ -55,6 +55,7 @@ export const LISTS: Record<string, Option> = {
 export const DEFAULT_SORT = 'selective';
 export const SORTS: Record<string, Option> = {
   selective: { label: 'Most selective first', value: 'latest.admissions.admission_rate.overall:asc' },
+  qs: { label: 'QS World Ranking', value: '' }, // College Scorecard does not have it: the route puts these lists together
   open: { label: 'Least selective first', value: 'latest.admissions.admission_rate.overall:desc' },
   largest: { label: 'Largest first', value: 'latest.student.size:desc' },
   name: { label: 'Name (A–Z)', value: 'school.name:asc' },
@@ -142,16 +143,50 @@ export function apiSearch(query: ListQuery, savedIds: number[]): string {
   return params.toString();
 }
 
+const sortValue = (query: ListQuery): string => SORTS[query.sort]?.value || SORTS[DEFAULT_SORT].value;
+
+// The most colleges College Scorecard sends at once.
+export const MOST = 100;
+
+// Some colleges, for the lists in the order of the QS ranking. Only the filters that the student chose apply.
+export function buildAmongUrl(ids: number[], query: ListQuery, page: number, apiKey: string): string {
+  const params = new URLSearchParams({ api_key: apiKey, id: ids.join(','), per_page: String(MOST), page: String(page), fields: LIST_FIELDS.join(',') });
+  if (query.control) params.set('school.ownership', CONTROLS[query.control].value);
+  if (query.sel) params.set(`${F.admitRate}__range`, SELECTIVITY[query.sel].value);
+  if (query.size) params.set(`${F.size}__range`, SIZES[query.size].value);
+  if (query.state) params.set('school.state', query.state);
+  return `${SCORECARD_URL}?${params}`;
+}
+
+// Every college of the US list with the three numbers that us-standing.ts ranks them by.
+export function buildStandingUrl(page: number, apiKey: string): string {
+  const params = new URLSearchParams({
+    api_key: apiKey,
+    'school.degrees_awarded.predominant': '3',
+    'school.operating': '1',
+    'school.ownership': '1,2',
+    [`${F.admitRate}__range`]: '0..1',
+    [`${F.size}__range`]: `${MIN_UNDERGRADS}..2000000`,
+    sort: 'id:asc',
+    per_page: String(MOST),
+    page: String(page),
+    fields: [F.id, F.name, F.admitRate, F.gradRate, F.earnings].join(','),
+  });
+  return `${SCORECARD_URL}?${params}`;
+}
+export const toStandingRow = (row: Row): [number, string, number | null, number | null, number | null] =>
+  [num(row[F.id]) ?? 0, text(row[F.name]), num(row[F.admitRate]), num(row[F.gradRate]), num(row[F.earnings])];
+
 // Only four-year (bachelor's) colleges that are open, report an admission rate and, unless the student
 // searches by name, have at least MIN_UNDERGRADS undergraduates.
-export function buildListUrl(query: ListQuery, apiKey: string): string {
+export function buildListUrl(query: ListQuery, apiKey: string, perPage = PER_PAGE): string {
   if (query.ids.length) {
     // A fixed set of colleges (Ivy League or the student's list): no other filters, so every one shows.
     const params = new URLSearchParams({
       api_key: apiKey,
       id: query.ids.join(','),
-      sort: (SORTS[query.sort] || SORTS[DEFAULT_SORT]).value,
-      per_page: String(PER_PAGE),
+      sort: sortValue(query),
+      per_page: String(perPage),
       page: String(query.page),
       fields: LIST_FIELDS.join(','),
     });
@@ -163,8 +198,8 @@ export function buildListUrl(query: ListQuery, apiKey: string): string {
     'school.operating': '1',
     'school.ownership': query.control ? CONTROLS[query.control].value : '1,2',
     [`${F.admitRate}__range`]: query.sel ? SELECTIVITY[query.sel].value : '0..1',
-    sort: (SORTS[query.sort] || SORTS[DEFAULT_SORT]).value,
-    per_page: String(PER_PAGE),
+    sort: sortValue(query),
+    per_page: String(perPage),
     page: String(query.page),
     fields: LIST_FIELDS.join(','),
   });
@@ -212,6 +247,7 @@ export type College = {
   sat: SatParts;
   size: number | null;
   intlShare: number | null;
+  qs?: string | null; // its place in the QS ranking, added by the route
 };
 
 export type CollegeDetail = College & {

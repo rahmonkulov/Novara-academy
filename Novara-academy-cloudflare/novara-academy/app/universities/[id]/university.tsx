@@ -1,6 +1,6 @@
 'use client';
 import {useEffect, useRef, useState} from 'react';
-import {ArrowLeft, BookOpen, ExternalLink, GraduationCap, Info, MessageCircle, ShieldCheck, Sparkles, Target, Trophy} from 'lucide-react';
+import {ArrowLeft, BookOpen, ExternalLink, GraduationCap, Info, MessageCircle, ShieldCheck, Sparkles, Target} from 'lucide-react';
 import {BRAND} from '../../brand';
 import {ProfileNote, SaveButton, useProfileSummary, useSaved, type Saved} from '../../site-chrome';
 import {SiteFooter} from '../../site-footer';
@@ -12,6 +12,8 @@ import {ADMISSIONS, type AdmissionsInfo} from '../../admissions-data';
 import type {ResearchState} from '../../admissions-ai';
 import {scholarshipsFor} from '../../government-scholarships';
 import {campusGroupFor, type CampusGroup} from '../../campuses';
+import {UniversityRanks} from '../../how-it-ranks';
+import {QsCredit} from '../../qs-credit';
 import {GovernmentScholarshipCards} from '../../scholarship-cards';
 import {UniversitySeason} from '../../season-dates';
 import {WORLD_DATA_VERSION, formatCompact, formatRank, type WorldDetail, type WorldRanks} from '../../world-lib';
@@ -372,15 +374,7 @@ export function UniversityPage({id, today}: {id: string | null; today: string}) 
 
             {ADMISSIONS[university.id]?.dates && <UniversitySeason id={university.id} name={university.name} dates={ADMISSIONS[university.id].dates!} checked={ADMISSIONS[university.id].checked} today={today} />}
 
-            {research?.status === 'ready' && research.info.rankings?.length ? (
-              <section className="wx-rankings" aria-label="Rankings">
-                <Trophy size={16} />
-                {research.info.rankings.map(item => (
-                  <a className="wx-ranking" key={item.name} href={item.url} target="_blank" rel="noopener noreferrer"><strong>{item.rank}</strong> {item.name}</a>
-                ))}
-                <span className="wx-ranking-note">As the university states it</span>
-              </section>
-            ) : null}
+            <UniversityRanks qs={university.qs ?? null} stated={research?.status === 'ready' ? research.info.rankings ?? [] : []} />
 
             <section className="cx-detail-grid">
               <div>
@@ -432,7 +426,7 @@ export function UniversityPage({id, today}: {id: string | null; today: string}) 
 
             <div className="prototype-note cx-source">
               <Info size={18} />
-              <p>Research data: <strong>OpenAlex</strong> (open data, CC0). Ranks count how many universities have more research citations, so they show research strength, not teaching quality or how hard it is to get in. Admissions and scholarship details come from the university’s official pages, listed under Sources.</p>
+              <p>Research data: <strong>OpenAlex</strong> (open data, CC0). Its ranks count how many universities have more research citations, so they show research strength, not teaching quality or how hard it is to get in. <QsCredit /> Admissions and scholarship details come from the university’s official pages, listed under Sources.</p>
             </div>
           </>
         )}

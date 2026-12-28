@@ -7,7 +7,7 @@ import {Logo} from './logo';
 import {useSaved} from './site-chrome';
 import {SoftLink} from './soft-link';
 
-export type Section = 'universities' | 'colleges' | 'deadlines' | 'scholarships' | 'saved' | 'fit';
+export type Section = 'universities' | 'colleges' | 'rankings' | 'deadlines' | 'scholarships' | 'saved' | 'fit';
 
 const THEME_KEY = 'novara-theme';
 const US_NOTES: Record<(typeof US_LISTS)[number]['key'], string> = {
@@ -155,6 +155,7 @@ export function SiteHeader({active, night = false}: {active?: Section; night?: b
             </button>
             <div id="sh-panel" className="sh-panel" hidden={!open}><UniversityLinks onGo={close} /></div>
           </div>
+          <SoftLink href="/rankings" {...link('rankings')}>Rankings</SoftLink>
           <SoftLink href="/deadlines" {...link('deadlines')}>Deadlines</SoftLink>
           <SoftLink href="/scholarships" {...link('scholarships')}>Scholarships</SoftLink>
           <SoftLink href={SAVED_HREF} {...link('saved')}>My list{listed > 0 && <b className="sh-count">{listed}</b>}</SoftLink>
@@ -170,6 +171,7 @@ export function SiteHeader({active, night = false}: {active?: Section; night?: b
       <div id="sh-sheet" className="sh-sheet" hidden={!sheet}>
         <nav aria-label="Menu">
           <SoftLink href="/universities" {...link('universities', ' sh-big')}>Universities</SoftLink>
+          <SoftLink href="/rankings" {...link('rankings', ' sh-big')}>Rankings</SoftLink>
           <SoftLink href="/deadlines" {...link('deadlines', ' sh-big')}>Deadlines</SoftLink>
           <SoftLink href="/scholarships" {...link('scholarships', ' sh-big')}>Scholarships</SoftLink>
           <SoftLink href={SAVED_HREF} {...link('saved', ' sh-big')}><Star size={22} />My list{listed > 0 && <b className="sh-count">{listed}</b>}</SoftLink>

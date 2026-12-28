@@ -5,7 +5,7 @@ import {SoftLink} from './soft-link';
 
 const COLUMNS: {title: string; links: [label: string, href: string][]}[] = [
   {title: 'Universities', links: [['All countries', '/universities'], ['United States', '/colleges'], ['Asia', placeHref('asia')], ['Europe', placeHref('europe')], ['Uzbekistan', placeHref('UZ')]]},
-  {title: 'Plan', links: [['Deadlines', '/deadlines'], ['Scholarships', '/scholarships'], ['Find my fit', '/fit'], ['Common Data Set', '/colleges/cds']]},
+  {title: 'Plan', links: [['Rankings', '/rankings'], ['Deadlines', '/deadlines'], ['Scholarships', '/scholarships'], ['Find my fit', '/fit'], ['Common Data Set', '/colleges/cds']]},
   {title: 'Yours', links: [['My list', SAVED_HREF], ['Edit my profile', '/fit?resume=1'], ['Privacy', '/fit?privacy=1'], ['Delete my data', '/fit?delete=1']]},
 ];
 const SOURCES: [string, string][] = [
@@ -14,6 +14,7 @@ const SOURCES: [string, string][] = [
   ['Common App', 'https://www.commonapp.org/'],
   ['OpenAlex', 'https://openalex.org/'],
   ['ROR', 'https://ror.org/'],
+  ['QS', 'https://www.topuniversities.com/world-university-rankings'],
 ];
 
 export function SiteFooter() {
