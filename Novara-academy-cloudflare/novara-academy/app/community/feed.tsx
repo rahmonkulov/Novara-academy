@@ -7,7 +7,7 @@ import {FilterSelect, savedPages, useSaved} from '../site-chrome';
 import {SoftLink} from '../soft-link';
 import {cleanSearch, feedSearch, parseFeed, type FeedState} from './feed-query';
 import {shortOf} from './first';
-import {IDEAS, askHref} from './ideas';
+import {IDEAS, IDEAS_HERE, askHref} from './ideas';
 import {useMe} from './me';
 import {Light, PostRow, Time, nowSeconds} from './parts';
 import type {Community} from './places';
@@ -40,7 +40,7 @@ export function Ask({room}: {room?: Room}) {
 }
 
 function Ideas({room}: {room?: Room}) {
-  return <ul className="co-ideas">{IDEAS.map(([title, topic]) => <li key={title}><SoftLink href={askHref(title, topic, room?.key)}>{title}</SoftLink></li>)}</ul>;
+  return <ul className="co-ideas">{(room ? IDEAS_HERE : IDEAS).map(([title, topic]) => <li key={title}><SoftLink href={askHref(title, topic, room?.key)}>{title}</SoftLink></li>)}</ul>;
 }
 
 function Nothing({query, listed, room}: {query: FeedState; listed: number; room?: Room}) {
@@ -191,7 +191,7 @@ export function Lights({news, on, of, now}: {news: Post[]; on: number; of: numbe
             </li>
           ))}
         </ul>
-      ) : <p>A light goes on when a university joins and answers here itself. {on ? `${on} of the first ${of} are on.` : `We are asking ${of} universities in Hong Kong and China now.`}</p>}
+      ) : <p>A light goes on when a university joins and answers here itself. {on ? `${on} of the first ${of} ${on === 1 ? 'is' : 'are'} on.` : 'Hong Kong and China come first.'}</p>}
       <SoftLink className="more" href="/c">See all lights <ArrowRight size={18} /></SoftLink>
     </section>
   );

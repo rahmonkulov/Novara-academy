@@ -27,7 +27,7 @@ function Row({community}: {community: Community}) {
         <SiteIcon website={website} text={sign} />
         <span><strong>{short}</strong>{open && <span className="sr-only">, the light is on</span>}<span>{short === name ? city || country : `${name}${city && !name.includes(city) ? `, ${city}` : ''}`}</span></span>
       </SoftLink>
-      <span className="li-many"><Members community={community} /></span>
+      {community.members > 0 && <span className="li-many"><Members community={community} /></span>}
       <JoinButton community={community} />
     </li>
   );
