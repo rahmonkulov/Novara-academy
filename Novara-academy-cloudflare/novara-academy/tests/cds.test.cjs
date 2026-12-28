@@ -378,3 +378,25 @@ test('pages wait while the database fills up',async()=>{
   stopped.abort();
   await assert.rejects(loadCds('/api/cds',stopped.signal,fetcher),/Aborted/);
 });
+
+test('prices are for international students, and the lower price for Americans stands next to them',()=>{
+  const {pricesOf}=load('app/prices.ts');
+  const college=new Map(documents.map(([id,collegeId])=>[id,collegeId]));
+  const ownership=new Map(colleges.map(([id,,,,,,type])=>[id,type]));
+  const all=new Map();
+  for(let part=1;part<=8;part++)for(const [id,answers] of read(`answers-${part}`))all.set(college.get(id),answers);
+  const purdue=pricesOf(all.get(243780));
+  assert.deepEqual(plain(purdue.lines.map(line=>[line.label,line.international,line.american])),[['Tuition',31830,28520],['Required fees',274,274],['Food and housing',16734,16734]]);
+  assert.deepEqual([purdue.paid.international,purdue.paid.american,purdue.total.international,purdue.total.american,purdue.twoPrices],[48838,45528,52698,49388,true]);
+  let shown=0;
+  for(const [id,answers] of all){
+    const prices=pricesOf(answers);
+    if(!prices)continue;
+    shown++;
+    if(answers['X.cost_intl'])assert.equal(Math.round(prices.paid.international),Math.round(answers['X.cost_intl'][0]),String(id));
+    if(ownership.get(id)!==1)assert.equal(prices.twoPrices,false,`${id} is private`);
+    if(prices.twoPrices)assert.ok(prices.paid.international>prices.paid.american,`${id}: nobody pays less than an American from another state`);
+    if(prices.total)assert.ok(prices.total.international>prices.paid.international);
+  }
+  assert.ok(shown>=100);
+});

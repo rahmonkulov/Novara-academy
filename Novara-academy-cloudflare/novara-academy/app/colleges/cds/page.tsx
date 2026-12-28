@@ -19,6 +19,7 @@ import {
 } from '../../cds-lib';
 
 const SIDE_BY_SIDE = 8;
+const PRICED = ['international', 'costs']; // the views with prices
 const number = (value: number) => value.toLocaleString('en-US');
 
 function CollegeTable({colleges, query, saved, onToggle, onSort}: {colleges: CdsCollege[]; query: CdsQuery; saved: number[]; onToggle: (id: number) => void; onSort: (sort: string) => void}) {
@@ -219,6 +220,9 @@ export default function CdsExplorer() {
             <nav className="cx-chips cds-tabs" aria-label="Columns to show">
               {CDS_VIEWS.map(item => <button key={item.id} type="button" className={`cx-chip${view.id === item.id ? ' cx-chip-active' : ''}`} aria-pressed={view.id === item.id} onClick={() => update({view: item.id, sort: item.sort, dir: defaultDirection(item.sort)})}>{item.title}</button>)}
             </nav>
+          )}
+          {sorted.length > 0 && (showSide || PRICED.includes(view.id)) && (
+            <p className="cds-whose">Prices are for <strong>international students</strong>, before aid. Many websites show the lower price for Americans from another state. Open a college to see both.</p>
           )}
           {!sorted.length ? (
             <div className="empty-state"><Search size={28} /><h3>No college matches.</h3><p>Remove a filter or try a shorter name.</p></div>
