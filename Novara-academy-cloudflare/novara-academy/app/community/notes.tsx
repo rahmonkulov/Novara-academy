@@ -2,6 +2,7 @@
 import {useEffect, useState} from 'react';
 import {loadJson} from '../load-json';
 import {SoftLink} from '../soft-link';
+import {communityHref} from './first';
 import {act, refresh} from './me';
 import {Light, Time, nowSeconds} from './parts';
 import type {Note} from './posts';
@@ -29,8 +30,10 @@ export function Notes({most = 40, onGo}: {most?: number; onGo?: () => void}) {
     <ul className="nt">
       {notes.slice(0, most).map(note => (
         <li key={note.id} data-fresh={note.fresh === 1 || undefined}>
-          <SoftLink href={note.kind === 'news' ? postHref(note.post) : `${postHref(note.post)}#${note.id}`} onClick={onGo}>
-            {note.kind === 'news' ? (
+          <SoftLink href={note.kind === 'light' ? communityHref(note.post) : note.kind === 'news' ? postHref(note.post) : `${postHref(note.post)}#${note.id}`} onClick={onGo}>
+            {note.kind === 'light' ? (
+              <><span><Light name={note.place} /> is here now</span><span>Its light is on. Ask what you want to know.</span></>
+            ) : note.kind === 'news' ? (
               <><span><Light name={note.place} /> has news</span><span>{note.title}</span></>
             ) : (
               <><span>{note.official ? <Light name={note.place} /> : <strong>{note.author || 'Someone who left'}</strong>} answered in “{note.title || 'a deleted post'}”</span><span>{note.text}</span></>

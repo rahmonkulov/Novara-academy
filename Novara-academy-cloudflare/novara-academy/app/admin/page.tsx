@@ -4,7 +4,7 @@ import {SiteFooter} from '../site-footer';
 import {SiteHeader} from '../site-header';
 import {Desk} from './desk';
 
-export const metadata: Metadata = {title: `Requests and reports · ${BRAND.name}`, robots: {index: false}};
+export const metadata: Metadata = {title: `Manage Novara · ${BRAND.name}`, robots: {index: false}};
 
 export default function AdminPage() {
   return (

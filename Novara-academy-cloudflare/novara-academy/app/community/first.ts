@@ -1,5 +1,6 @@
 // Communities. Every university has one, at /c/ and its number. The ones that open first also have a short address,
 // /c/hku, and are in the list on the left for everyone. Pure functions, shared by the server, the pages and the tests.
+import type {Place} from './places';
 import {placeKey} from './rules';
 
 export type First = {key: string; slug: string; short: string; name: string; sign: string; city: string; country: string; website: string};
@@ -38,6 +39,10 @@ export const FIRST_GROUPS: readonly [label: string, places: readonly First[]][] 
 const byKey = new Map(FIRST.map(place => [place.key, place]));
 const bySlug = new Map(FIRST.map(place => [place.slug, place.key]));
 export const firstOf = (key: string): First | undefined => byKey.get(key);
+export function firstPlace(key: string): Place | null {
+  const first = byKey.get(key);
+  return first ? {key, name: first.name, sign: first.sign, country: first.country, website: first.website} : null;
+}
 
 // 'hku', 'I889458895' and 'us-166683' → the number of the university. null for anything else.
 export const keyOf = (address: unknown): string | null => (typeof address === 'string' && bySlug.get(address.toLowerCase())) || placeKey(address);

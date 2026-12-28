@@ -47,10 +47,11 @@ export const usualSort = (tab: string): Sort => (tab === 'all' || tab === 'mine'
 
 export const LIMITS = {titleMin: 6, title: 140, post: 5000, answerMin: 2, answer: 3000, about: 700, reason: 300, message: 2000, email: 120, job: 80, person: 60, search: 60};
 // How often one person can do something in a day.
-export const PER_DAY = {post: 6, answer: 60, vote: 400, report: 20, claim: 3, star: 600, message: 3, enter: 200};
+export const PER_DAY = {post: 6, answer: 60, vote: 400, report: 20, claim: 3, star: 600, message: 3, enter: 200, invite: 10, inviteAll: 200};
 export const PER_PAGE = 20;
 export const REPORTS_TO_HIDE = 3; // so many people must report a post before it waits for a check
 export const FOLDED_AT = -3; // an answer that so many more people vote down than up is folded away
+export const INVITE_DAYS = 90; // so long the personal link of a university works
 export const NEW_FOR = 24 * 60 * 60; // seconds in which a new account cannot add links, which stops most spam
 
 // Text as people type it: line breaks stay, invisible and direction-changing characters go.

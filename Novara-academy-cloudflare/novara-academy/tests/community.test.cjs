@@ -10,7 +10,7 @@ function loader({fakes={},globals={}}={}){
     const exports={};
     seen.set(file,exports);
     const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-    vm.runInNewContext(code,{exports,URL,URLSearchParams,Request,Response,AbortSignal,TextEncoder,TextDecoder,atob,crypto:webcrypto,setTimeout,clearTimeout,console,...globals,require:name=>{
+    vm.runInNewContext(code,{exports,URL,URLSearchParams,Request,Response,AbortSignal,TextEncoder,TextDecoder,atob,btoa,crypto:webcrypto,setTimeout,clearTimeout,console,...globals,require:name=>{
       const fake=Object.keys(fakes).find(key=>name.endsWith(key));
       if(fake)return fakes[fake];
       const [target,raw]=path.join(path.dirname(file),name).split('?');
@@ -362,7 +362,7 @@ test('a community counts its members, and tells them what the university says',a
 
   s.clock.at+=5*SECOND;const news=await s.post(mei,{kind:'news',place:HKU,title:'A new programme opens',text:'In September.'});
   assert.deepEqual([(await aziza.get('me=1')).body.unread,(await mei.get('me=1')).body.unread],[1,0]);
-  const {notes}=(await aziza.get('notes=1')).body;assert.deepEqual(notes.map(({kind,post,place,fresh})=>[kind,post,place,fresh]),[['news',news,'HKU',1]]);
+  const {notes}=(await aziza.get('notes=1')).body;assert.deepEqual(notes.map(({kind,post,place,fresh})=>[kind,post,place,fresh]),[['news',news,'HKU',1],['light',HKU,'HKU',0]]);
   s.clock.at+=5*SECOND;await aziza.do('seen');assert.equal((await aziza.get('me=1')).body.unread,0);
   await bekzod.do('star',{pages:[HKU],on:false});assert.equal((await bekzod.get('me=1')).body.unread,0,'who left is not told');
 
@@ -414,7 +414,7 @@ test('three reports hide a post until the owner looks at it',async()=>{
 test('the tables are made once, and a new one is added to those that are there',async()=>{
   const s=await site();await s.visitor.get('sort=new');
   const names=()=>s.rows("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").map(row=>row.name).sort();const all=names();
-  assert.equal(all.length,25);
+  assert.equal(all.length,26);
   s.db.sql.exec('DROP TABLE messages');
   const load=loader({fakes:{'cloudflare:workers':{env:{DATA_DB:s.db}}}});assert.equal((await load('app/api/community/route.ts').GET(new Request('https://novara.test/api/community?tab=new'))).status,200);
   assert.deepEqual(names(),all);
@@ -471,6 +471,84 @@ test('a university asks for its page, the owner says yes, and then it speaks for
   assert.equal((await s.visitor.get('id='+news)).body.post.official,true,'what the university said stays its word');
 });
 
+// Someone opens a personal link, as a new visitor or with the account that `person` has.
+const open=(s,invite,{name='Mei Lin',job='Undergraduate admissions',person,...more}={})=>s.send(s.auth,'POST','/api/auth',{body:{invite,name,job},...(person&&{cookie:person.cookie}),...more});
+const LINGNAN='I165488957';
+
+test('a personal link turns the light on once, without Google and without waiting',async()=>{
+  const s=await site();const owner=await s.join('Abduraim',OWNER);const aziza=await s.join('Aziza');await aziza.do('star',{pages:[LINGNAN],on:true});
+  const make=async()=>{const {status,body}=await owner.do('invite',{place:LINGNAN,email:'UGadm@LN.edu.hk'});assert.equal(status,200,JSON.stringify(body));return body.path.split('/').pop()};
+  assert.equal((await aziza.do('invite',{place:LINGNAN,email:'ugadm@ln.edu.hk'})).status,403);
+  assert.deepEqual([(await owner.do('invite',{place:'x',email:'a@ln.edu.hk'})).status,(await owner.do('invite',{place:LINGNAN,email:'ln.edu.hk'})).status],[400,400]);
+  const [first,second]=[await make(),await make()];
+  assert.match(first,/^[a-z2-9]{24}$/);assert.ok(!JSON.stringify(s.rows('SELECT * FROM invites')).includes(first),'the link itself is not kept');
+  const {readInvite}=s.load('app/community/invites.ts');
+  assert.equal((await readInvite(s.db,first)).name,'Lingnan University');assert.equal(await readInvite(s.db,'nonsense'),null);
+  assert.equal(s.rows('SELECT * FROM officials').length,0,'reading the link changes nothing');
+
+  assert.equal((await open(s,first,{job:''})).status,400);assert.equal((await open(s,first,{name:'Lingnan University'})).status,400);assert.equal((await open(s,first,{person:owner})).status,400,'the owner cannot use it up');
+  assert.equal((await open(s,first,{origin:'https://evil.test'})).status,403);
+  s.clock.at+=5*SECOND;const {status,body,cookie}=await open(s,first);
+  assert.equal(status,200,JSON.stringify(body));assert.equal(body.place,LINGNAN);assert.match(body.key,/^([a-z2-9]{4}-){3}[a-z2-9]{4}$/);
+  const mei=cookie.split(';')[0];const get=(search,own=mei)=>s.send(s.community,'GET','/api/community?'+search,{cookie:own});const act=(what,input={},own=mei)=>s.send(s.community,'POST','/api/community',{body:{do:what,...input},cookie:own});
+  const me=(await get('me=1')).body;assert.deepEqual([me.name,me.admin,me.keyed,me.offices.map(({place,job})=>[place,job])],['Mei Lin',false,true,[[LINGNAN,'Undergraduate admissions']]]);
+  assert.equal((await act('post',{kind:'news',place:LINGNAN,title:'Applications are open now',text:'Apply until June.'})).status,200);
+  assert.deepEqual([(await open(s,first,{name:'Eve'})).status,(await open(s,second,{name:'Eve'})).status],[410,410],'once, and the other link to the same office is gone');
+  assert.deepEqual([s.rows('SELECT * FROM officials').length,s.rows("SELECT * FROM people WHERE name='Eve'").length,s.rows('SELECT DISTINCT person FROM sessions').length],[1,0,3]);
+  const invited=(await owner.get('desk=1')).body.invites;assert.deepEqual(invited.map(({place,email,university,used,created})=>[place,email,university,used>=created]),[[LINGNAN,'ugadm@ln.edu.hk','Lingnan University',true]]);
+
+  // Members and the owner hear that the university is here; she herself does not.
+  const notes=async(person,kind='light')=>(await person.get('notes=1')).body.notes.filter(note=>note.kind===kind).map(({post,place,fresh})=>[post,place,fresh]);
+  assert.deepEqual([await notes(aziza),await notes(owner),await notes({get})],[[[LINGNAN,'Lingnan',1]],[[LINGNAN,'Lingnan',1]],[]]);
+  s.clock.at+=DAY;await owner.do('seen');s.clock.at+=DAY;const late=await owner.do('invite',{place:CUHK,email:'intl@cuhk.edu.cn'});await open(s,late.body.path.split('/').pop(),{name:'Mei Lin'});
+  assert.equal((await owner.get('me=1')).body.unread,1);assert.equal((await aziza.get('me=1')).body.unread,2,'the light and the news of the one she joined');assert.deepEqual(await notes(owner),[[CUHK,'Chinese University of Hong Kong, Shenzhen',1],[LINGNAN,'Lingnan',0]]);
+  assert.match(s.rows(`SELECT w.name FROM officials o JOIN people w ON w.id=o.person WHERE o.place='${CUHK}'`)[0].name,/^Mei Lin \d\d$/,'a name that is taken gets a number');
+});
+
+test('the key brings someone back, and a new one replaces it',async()=>{
+  const s=await site();const owner=await s.join('Abduraim',OWNER);
+  const {path}=(await owner.do('invite',{place:LINGNAN,email:'ugadm@ln.edu.hk'})).body;const {body:{key},cookie}=await open(s,path.split('/').pop());
+  assert.ok(!JSON.stringify(s.rows('SELECT * FROM people')).includes(key.replace(/-/g,'')),'the key is not kept');
+  const enter=typed=>s.send(s.auth,'POST','/api/auth',{body:{key:typed}});const me=async own=>(await s.send(s.community,'GET','/api/community?me=1',{cookie:own.split(';')[0]})).body;
+  await s.send(s.auth,'DELETE','/api/auth',{cookie:cookie.split(';')[0]});assert.equal(await me(cookie),null);
+  assert.deepEqual([(await enter('aaaa-bbbb-cccc-dddd')).status,(await enter('')).status,(await enter(7)).status,(await enter('x'.repeat(500))).status],[401,401,401,401]);
+  const back=await enter(' '+key.toUpperCase().replace(/-/g,' '));assert.equal(back.status,200);assert.equal((await me(back.cookie)).name,'Mei Lin');
+  const own=back.cookie.split(';')[0];const fresh=await s.send(s.community,'POST','/api/community',{body:{do:'new-key'},cookie:own});assert.equal(fresh.status,200);
+  assert.deepEqual([(await enter(key)).status,(await enter(fresh.body.key)).status],[401,200]);assert.ok(await me(back.cookie),'she stays signed in');
+  assert.equal((await owner.do('new-key')).status,400,'who comes with Google has no key');assert.equal((await owner.get('me=1')).body.keyed,false);
+  s.db.sql.exec("UPDATE people SET banned=1 WHERE name='Mei Lin'");assert.equal((await enter(fresh.body.key)).status,403);
+});
+
+test('links end, can be stopped, and colleagues get their own',async()=>{
+  const s=await site();const owner=await s.join('Abduraim',OWNER);const mei=await s.join('Mei','mei@ln.edu.hk');
+  const code=async(person,input)=>{const {status,body}=await person.do('invite',input);assert.equal(status,200,JSON.stringify(body));return body.path.split('/').pop()};
+  const [stopped,old]=[await code(owner,{place:LINGNAN,email:'a@ln.edu.hk'}),await code(owner,{place:LINGNAN,email:'b@ln.edu.hk'})];
+  assert.equal((await mei.do('take-back',{place:LINGNAN,email:'a@ln.edu.hk'})).status,403);await owner.do('take-back',{place:LINGNAN,email:'a@ln.edu.hk'});assert.equal((await open(s,stopped)).status,410);
+  s.clock.at+=91*DAY;assert.equal((await open(s,old)).status,410);assert.equal((await owner.get('desk=1')).body.invites.length,1);
+
+  // With an account and a request that waits: the link settles it, and she keeps her Google account.
+  await mei.do('claim',{place:LINGNAN,name:'Mei Lin',job:'Admissions',email:'mei@ln.edu.hk'});
+  const {body,cookie}=await open(s,await code(owner,{place:LINGNAN,email:'b@ln.edu.hk'}),{person:mei});
+  assert.deepEqual([body,cookie],[{ok:true,place:LINGNAN},null]);assert.deepEqual([(await mei.get('me=1')).body.offices.length,(await owner.get('desk=1')).body.claims.length],[1,0]);
+  const links=await code(mei,{place:LINGNAN,email:'ignored@gmail.com'});assert.equal((await owner.get('desk=1')).body.invites.length,1,'a link for a colleague is not in the list of the owner');
+  assert.equal((await mei.do('invite',{place:CUHK})).status,403,'only for her own university');
+  s.clock.at+=5*SECOND;assert.equal((await open(s,links,{name:'Kwok',job:'Scholarships'})).status,200);assert.deepEqual((await mei.get('office='+LINGNAN)).body.people.map(({name,job})=>[name,job]),[['Mei','Undergraduate admissions'],['Kwok','Scholarships']]);
+  for(let i=0;i<9;i++)await code(mei,{place:LINGNAN});assert.equal((await mei.do('invite',{place:LINGNAN})).status,429);
+  await mei.do('leave');assert.equal(s.rows("SELECT * FROM invites WHERE used>0 AND email<>''").length,0,'who leaves is in no link');
+});
+
+test('the invitation: every university gets its own address, and Gmail gets the whole text',()=>{
+  const letter=loader()('app/admin/letter.ts');const lingnan=places.firstPlace(LINGNAN);
+  const usual=letter.usualLetter(lingnan,'Abduraim');assert.ok(usual.text.includes('/c/lingnan')&&usual.text.includes(letter.LINK)&&usual.text.startsWith('Dear admissions team at Lingnan University,'));assert.match(usual.subject,/Lingnan/);
+  const ready={place:LINGNAN,email:'UGadm@LN.edu.hk',subject:'Oʻzbekiston & “Lingnan”',text:'Salom 👋\n\n[personal link]\n100% free + easy',from:'me@gmail.com'};
+  assert.deepEqual(plain(letter.readLetter(letter.letterHash(ready))),ready);assert.match(letter.letterHash(ready),/^#letter=[\w-]+$/);
+  assert.deepEqual(['','#x','#letter=','#letter=%%%','#letter=abc'].map(letter.readLetter),[null,null,null,null,null]);
+  const url=new URL(letter.gmailWith(ready,'https://novara.test/join/abc',ready.from));
+  assert.deepEqual([url.host,...['authuser','view','to','su','body'].map(key=>url.searchParams.get(key))],['mail.google.com','me@gmail.com','cm','UGadm@LN.edu.hk',ready.subject,'Salom 👋\n\nhttps://novara.test/join/abc\n100% free + easy']);
+  assert.ok(!url.href.includes('+'),'a plus sign can be read as a space');
+  assert.equal(new URL(letter.gmailWith(ready,'x','')).searchParams.has('authuser'),false);
+});
+
 test('reports do not hide what a university says',async()=>{
   const s=await site();const owner=await s.join('Abduraim',OWNER);const mei=await s.join('Mei','mei@cuhk.edu.cn');
   await mei.do('claim',{place:CUHK,name:'Mei Lin',job:'Admissions',email:'mei@cuhk.edu.cn'});await owner.do('decide',{id:(await owner.get('desk=1')).body.claims[0].id,yes:true});
@@ -508,7 +586,7 @@ test('leaving takes everything of a person away and leaves the others alone',asy
   await s.answer(bekzod,answered);await s.answer(aziza,other,'My advice is this.');await aziza.do('vote',{id:other,value:1});await aziza.do('star',{pages:[CUHK],on:true});await aziza.do('claim',{place:CUHK,name:'Aziza K',job:'Assistant',email:'aziza@cuhk.edu.cn'});
   const answer=await aziza.do('leave');
   assert.equal(answer.status,200);assert.match(answer.cookie,/Max-Age=0/);
-  const everything=['people','sessions','claims','officials','posts','answers','votes','reports','stars'].map(table=>JSON.stringify(s.rows(`SELECT * FROM ${table}`))).join();
+  const everything=['people','sessions','claims','officials','invites','posts','answers','votes','reports','stars'].map(table=>JSON.stringify(s.rows(`SELECT * FROM ${table}`))).join();
   assert.ok(!/Aziza|aziza|IELTS|advice|nobody answered/.test(everything),everything);
   assert.equal((await s.visitor.get('id='+alone)).status,404);
   assert.deepEqual([(await s.visitor.get('id='+answered)).body.post.status,(await s.visitor.get('id='+answered)).body.answers.length],['gone',1]);

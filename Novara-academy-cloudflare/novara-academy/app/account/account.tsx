@@ -60,6 +60,24 @@ function Name({name}: {name: string}) {
   );
 }
 
+// For people who came with a personal link and have no Google account here.
+function Key() {
+  const [key, setKey] = useState('');
+  const [error, setError] = useState('');
+  return (
+    <div className="ac-leave">
+      <h3>Your key</h3>
+      {key ? <><p className="ac-key">{key}</p><p>Keep it. We cannot show it to you again, and the old one does not work any more.</p></> : (
+        <>
+          <p>With it you sign in on another device. If you lost it, make a new one while you are still signed in here.</p>
+          <button type="button" className="secondary" onClick={() => act<{key: string}>('new-key').then(answer => setKey(answer.key)).catch((problem: Error) => setError(problem.message))}>Make a new key</button>
+        </>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 function Leave() {
   const [sure, setSure] = useState(false);
   const [error, setError] = useState('');
@@ -119,6 +137,7 @@ export function Account() {
           <h2 id="account-title">Name and account</h2>
           <Name key={me.name} name={me.name} />
           <p><button type="button" className="secondary" onClick={() => void signOut()}>Sign out on this device</button></p>
+          {me.keyed && <Key />}
           <Leave />
         </section>
       </div>

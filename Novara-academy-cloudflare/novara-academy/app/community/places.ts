@@ -5,7 +5,8 @@ import {initials, signOf} from '../initials';
 import {UpstreamError, fetchJson} from '../server-cache';
 import {buildWorldDetailUrl, toWorldDetail} from '../world-lib';
 import {Refusal, digest, now, randomCode, within} from './db';
-import {FIRST, firstOf} from './first';
+import {FIRST, firstOf, firstPlace} from './first';
+import {INVITED, type Invited} from './invites';
 import type {Person} from './people';
 import {readFeed, type Post} from './posts';
 import {LIMITS, PER_DAY, cleanLine, cleanLink, cleanText, isEmail, placeKey, sameUniversity} from './rules';
@@ -30,12 +31,8 @@ async function lookUp(key: string): Promise<Place> {
 const readPlace = (db: D1Database, key: string) =>
   db.prepare('SELECT id AS key, name, sign, country, website FROM places WHERE id = ?').bind(key).first<Place>();
 
-const placeFirst = (key: string): Place | null => {
-  const first = firstOf(key);
-  return first ? {key, name: first.name, sign: first.sign, country: first.country, website: first.website} : null;
-};
 export const findPlace = async (db: D1Database, key: string): Promise<Place> =>
-  placeFirst(key) ??
+  firstPlace(key) ??
   (await readPlace(db, key)) ??
   lookUp(key).catch(error => {
     if (error instanceof UpstreamError && error.status === 404) throw new Refusal('We could not find that university.', 404);
@@ -69,7 +66,7 @@ type CommunityRow = {key: string; name: string | null; sign: string; country: st
 
 function toCommunity(row: CommunityRow): Community | null {
   const first = firstOf(row.key);
-  const place = placeFirst(row.key) ?? (row.name === null ? null : {key: row.key, name: row.name, sign: row.sign, country: row.country, website: row.website});
+  const place = firstPlace(row.key) ?? (row.name === null ? null : {key: row.key, name: row.name, sign: row.sign, country: row.country, website: row.website});
   return place && {...place, short: first?.short ?? place.name, city: first?.city ?? '', members: row.members, posts: row.posts, open: row.open === 1, joined: row.joined === 1};
 }
 
@@ -233,12 +230,13 @@ export type Desk = {
   reports: {item: string; count: number; reasons: string; post: string; title: string; text: string; status: string; author: string; official: number}[];
   messages: {id: string; email: string; text: string; created: number}[];
   officials: {place: string; university: string; name: string; job: string; since: number}[];
+  invites: Invited[];
   people: number; posts: number; answers: number; week: number;
 };
 
 export async function readDesk(db: D1Database, person: Person): Promise<Desk> {
   if (!person.admin) throw new Refusal('Not allowed.', 403);
-  const [claims, reports, messages, officials, counts] = await db.batch([
+  const [claims, reports, messages, officials, counts, invites] = await db.batch([
     db.prepare(`SELECT c.id, c.place, l.name AS university, l.website, c.name, c.job, c.email, c.by_google AS byGoogle, c.code, c.created, coalesce(w.name, '') AS person
       FROM claims c JOIN places l ON l.id = c.place LEFT JOIN people w ON w.id = c.person WHERE c.status = 'waiting' ORDER BY c.created LIMIT 100`),
     db.prepare(`SELECT r.item, count(*) AS count, group_concat(r.reason, char(10)) AS reasons, coalesce(p.id, q.id) AS post, coalesce(p.title, q.title) AS title,
@@ -249,12 +247,14 @@ export async function readDesk(db: D1Database, person: Person): Promise<Desk> {
     db.prepare('SELECT o.place, l.name AS university, w.name, o.job, o.since FROM officials o JOIN places l ON l.id = o.place JOIN people w ON w.id = o.person ORDER BY o.since DESC LIMIT 200'),
     db.prepare(`SELECT (SELECT count(*) FROM people) AS people, (SELECT count(*) FROM posts WHERE status = 'ok') AS posts, (SELECT count(*) FROM answers WHERE status = 'ok') AS answers,
       (SELECT count(*) FROM people WHERE created > ?) AS week`).bind(now() - 7 * 86400),
+    db.prepare(INVITED),
   ]);
   return {
     claims: (claims.results as Omit<Desk['claims'][number], 'same'>[]).map(row => ({...row, same: sameUniversity(row.email, row.website)})),
     reports: reports.results as Desk['reports'],
     messages: messages.results as Desk['messages'],
     officials: officials.results as Desk['officials'],
+    invites: invites.results as Invited[],
     ...(counts.results[0] as Pick<Desk, 'people' | 'posts' | 'answers' | 'week'>),
   };
 }

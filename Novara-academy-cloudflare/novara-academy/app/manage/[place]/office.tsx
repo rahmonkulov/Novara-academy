@@ -1,12 +1,12 @@
 'use client';
 import {useCallback, useEffect, useState, type FormEvent} from 'react';
-import {ArrowRight, Link2} from 'lucide-react';
+import {ArrowRight, Check, Copy} from 'lucide-react';
 import {communityHref} from '../../community/first';
 import {act, askToSignIn, useMe} from '../../community/me';
 import {Light, PostRow, TextBox, Time, nowSeconds} from '../../community/parts';
 import type {OfficeView} from '../../community/places';
 import type {Post} from '../../community/posts';
-import {KINDS, LIMITS, OFFICIAL_KINDS, placeHref, plural, postHref, type Kind} from '../../community/rules';
+import {INVITE_DAYS, KINDS, LIMITS, OFFICIAL_KINDS, placeHref, plural, postHref, type Kind} from '../../community/rules';
 import {loadJson} from '../../load-json';
 import {SiteIcon} from '../../site-icon';
 import {SoftLink} from '../../soft-link';
@@ -122,11 +122,37 @@ function OwnPage({place, start}: {place: string; start: Pick<OfficeView, 'about'
   );
 }
 
+function Colleague({place}: {place: string}) {
+  const [link, setLink] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState('');
+  const make = () => {
+    setBusy(true);
+    setError('');
+    act<{path: string}>('invite', {place})
+      .then(({path}) => setLink(window.location.origin + path))
+      .catch((problem: Error) => setError(problem.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <>
+      {link && (
+        <p className="of-link">
+          <input readOnly value={link} aria-label="Link for a colleague" onFocus={event => event.target.select()} />
+          <button type="button" className="primary" onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true), () => {})}>{copied ? <Check size={17} /> : <Copy size={17} />} {copied ? 'Copied' : 'Copy'}</button>
+        </p>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {!link && <button type="button" className="secondary" disabled={busy} onClick={make}>{busy ? 'One moment…' : 'Make a link for a colleague'}</button>}
+    </>
+  );
+}
+
 export function Office({place}: {place: string}) {
   const {me, loaded} = useMe();
   const [view, setView] = useState<OfficeView | null>(null);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
   const signedIn = Boolean(me);
   const load = useCallback(() => {
     loadJson<OfficeView>(`/api/community?office=${place}`, new AbortController().signal, 'This page did not load.').then(setView).catch((problem: Error) => setError(problem.message));
@@ -147,7 +173,6 @@ export function Office({place}: {place: string}) {
   }
   const {name} = view.place;
   const speaks = me?.offices.some(office => office.place === view.place.key);
-  const invite = `${window.location.origin}/for-universities?place=${view.place.key}`;
   return (
     <div className="of">
       <section className="of-head">
@@ -182,10 +207,10 @@ export function Office({place}: {place: string}) {
         <div>{view.own.length ? view.own.map(post => <PostRow key={post.id} post={post} now={nowSeconds()} />) : <p>Nothing yet.</p>}</div>
       </section>
       <section aria-labelledby="people-title">
-        <div><h2 id="people-title">Who speaks for you</h2><p>Send this link to a colleague. They sign in and ask for the page, and we check that they work with you.</p></div>
+        <div><h2 id="people-title">Who speaks for you</h2><p>A link for a colleague works once, for {INVITE_DAYS} days. Whoever opens it speaks for you, so send it only to someone who works with you.</p></div>
         <div>
           <ul className="of-people">{view.people.map(person => <li key={person.name}><strong>{person.name}</strong> {person.job}</li>)}</ul>
-          <button type="button" className="secondary" onClick={() => void navigator.clipboard.writeText(invite).then(() => setCopied(true))}><Link2 size={16} /> {copied ? 'Link copied' : 'Copy the link for a colleague'}</button>
+          {speaks && <Colleague place={view.place.key} />}
         </div>
       </section>
     </div>

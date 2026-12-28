@@ -1,7 +1,8 @@
 -- The community in the DATA_DB database. db.ts creates these tables on the first request, and adds columns that came later. Times are seconds since 1970.
 -- Comments here hold no semicolons, because the file is cut into statements at them.
 
--- A person is a chosen name and a code made from the number of the Google account. No email, no real name.
+-- A person is a chosen name and a code made from the number of the Google account, or from the key of someone who came
+-- with a personal link. No email, no real name.
 CREATE TABLE IF NOT EXISTS people (
   id TEXT PRIMARY KEY,
   google TEXT NOT NULL UNIQUE,
@@ -63,6 +64,17 @@ CREATE TABLE IF NOT EXISTS claims (
 );
 CREATE INDEX IF NOT EXISTS claims_status ON claims (status, created);
 CREATE INDEX IF NOT EXISTS claims_person ON claims (person);
+
+-- Personal links for universities. code is a code made from the link, email the office it was sent to. used is when
+-- someone turned the light on with it.
+CREATE TABLE IF NOT EXISTS invites (
+  code TEXT PRIMARY KEY,
+  place TEXT NOT NULL,
+  email TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0,
+  person TEXT NOT NULL DEFAULT ''
+) WITHOUT ROWID;
 
 -- status: ok, held (reported, waits for a check) or gone. place is '' for studying in general.
 CREATE TABLE IF NOT EXISTS posts (
