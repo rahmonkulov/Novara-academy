@@ -8,6 +8,7 @@ import {
   answerLink, entryYear, formatAnswer, formatPercentValue, isTicked, kindOf, shortYear, showCell, sourceLink,
   type CdsAnswers, type CdsFile, type Shown,
 } from './cds-lib';
+import {PriceTable} from './price-table';
 import {seasonNotes, withSeason} from './season';
 
 export const askLink = (code: string) => `/colleges/cds?ask=${encodeURIComponent(code)}`;
@@ -240,7 +241,7 @@ function InternationalView({file}: {file: CdsFile}) {
   const [aided, share] = [text('H.604'), text('X.intl_aided_share')];
   const parts = [['tuition', 'X.tuition_intl'], ['fees', 'X.fees_intl'], ['food and housing', 'X.food_housing']].flatMap(([label, code]) => (text(code) ? [`${label} ${text(code)}`] : []));
   const missing = [['fees', 'X.fees_intl'], ['food and housing', 'X.food_housing']].flatMap(([label, code]) => (text(code) ? [] : [label]));
-  const priceNote = !text('X.tuition_intl') ? undefined : text('X.cost_intl') ? `${capital(parts.join(', '))}. Before aid.` : `${parts.length > 1 ? `${capital(parts.slice(1).join(', '))}. ` : ''}The file does not give the ${missing.join(' or ')}.`;
+  const priceNote = !text('X.tuition_intl') ? (file.ownership === 1 ? undefined : 'Not in the file. Private colleges usually charge everyone the same: see Tuition at the top') : text('X.cost_intl') ? 'Tuition, fees, food and housing for an international student, before aid' : `${parts.length > 1 ? `${capital(parts.slice(1).join(', '))}. ` : ''}The file does not give the ${missing.join(' or ')}.`;
   const season = withSeason(file.id, answers);
   const dates = (cell: string) => showCell(cell, season)?.text;
   const early = [['Early decision', 'C.2102+C.2103'], ['early decision II', 'C.2106+C.2107'], ['early action', 'C.2202+C.2203']].flatMap(([label, code]) => (dates(code) ? [`${label} ${dates(code)}`] : []));
@@ -267,6 +268,7 @@ function InternationalView({file}: {file: CdsFile}) {
         <Fact label="Regular deadline" value={dates('C.1402+C.1403') ?? nothing} note={early.length ? `${capital(early.join(', '))}. Confirm on the college’s website.` : 'Confirm on the college’s website.'} />
         <Fact label="Aid forms" value={formNames || nothing} long={formNames.length > 30} note={formNotes.length ? formNotes.join('. ') : undefined} />
       </div>
+      <PriceTable answers={answers} year={file.priceYear ? shortYear(file.priceYear) : 'as in the file'} />
       {decisive.length > 0 && <p className="cds-decisive"><strong>Very important in the decision:</strong> {decisive.join(', ')}.</p>}
       {mistakes.map(note => (
         <p className="cds-mistake" key={note.says}><TriangleAlert size={15} aria-hidden="true" /><span><strong>Problem in the official file.</strong> {note.says}. {note.problem}.</span></p>

@@ -1,7 +1,8 @@
 'use client';
-import {useEffect, useState} from 'react';
+import {useEffect, useState, type ReactNode} from 'react';
 import {ArrowLeft, ExternalLink, Info, Target} from 'lucide-react';
 import {BRAND} from '../../brand';
+import manifest from '../../cds-data/manifest.json';
 import type {Season} from '../../season';
 import {CollegeSeason} from '../../season-dates';
 import {SaveButton, useSaved} from '../../site-chrome';
@@ -14,7 +15,7 @@ import {
   parseSat, type CollegeDetail,
 } from '../../colleges-lib';
 
-function Metric({label, value, note}: {label: string; value: string; note?: string}) {
+function Metric({label, value, note}: {label: string; value: string; note?: ReactNode}) {
   return (
     <div className="cx-metric">
       <span>{label}</span>
@@ -63,6 +64,7 @@ export function CollegePage({id, season, today}: {id: number | null; season: Sea
   const chance = college ? chanceFor(sat, college) : null;
   const ownership = college?.ownership != null ? OWNERSHIP_LABEL[college.ownership] : undefined;
   const place = college ? [college.city, college.state].filter(Boolean).join(', ') : '';
+  const inCds = manifest.answerParts.some(ids => ids.includes(id ?? 0));
   const tuition = college ? college.tuitionOutOfState ?? college.tuitionInState : null;
 
   return (
@@ -100,8 +102,8 @@ export function CollegePage({id, season, today}: {id: number | null; season: Sea
                 <Metric label="Test scores" value={college.testPolicy != null ? TEST_POLICY_LABEL[college.testPolicy] ?? 'Not reported' : 'Not reported'} note="SAT/ACT policy for admission" />
                 <Metric label="Undergraduates" value={formatCount(college.size)} />
                 <Metric label="International students" value={formatShare(college.intlShare)} note="Share of undergraduates" />
-                <Metric label="Cost of attendance" value={formatMoney(college.costOfAttendance)} note="Per year, before any aid" />
-                <Metric label="Tuition" value={formatMoney(tuition)} note={college.ownership === 1 ? 'Per year, out-of-state rate' : 'Per year'} />
+                <Metric label="Cost of attendance" value={formatMoney(college.costOfAttendance)} note="Average for American students, before aid" />
+                <Metric label="Tuition" value={formatMoney(tuition)} note={college.ownership === 1 ? <>For Americans from another state. {inCds && <a className="inline-link" href="#cds">Your price</a>}</> : 'Per year'} />
                 <Metric label="Graduation rate" value={formatPercent(college.gradRate)} note="Within six years" />
                 <Metric label="Median earnings" value={formatMoney(college.earnings)} note="10 years after starting" />
               </div>
