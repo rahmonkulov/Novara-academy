@@ -25,13 +25,14 @@ export function baseOf(host: string): string {
 
 // Google and DuckDuckGo keep the icons of all websites for their search results. Some websites answer only with
 // "www.", some only without it or only with https, so all are asked. Without an icon they answer 404, with a picture
-// of a globe or an arrow. The second list is for when the first has nothing.
-export function iconSources(host: string): [google: string[], duckDuckGo: string[]] {
+// of a globe or an arrow. Each list is for when the one before it has nothing; the last is the website itself.
+export function iconSources(host: string): [google: string[], duckDuckGo: string[], website: string[]] {
   const names = [...new Set([host, baseOf(host)])];
   return [
     names.flatMap(name => [`https://www.${name}`, `https://${name}`, `http://${name}`]).map(url =>
       `https://t3.gstatic.com/faviconV2?${new URLSearchParams({client: 'SOCIAL', type: 'FAVICON', fallback_opts: 'TYPE,SIZE,URL', url, size: '128'})}`),
     names.flatMap(name => [`https://icons.duckduckgo.com/ip3/www.${name}.ico`, `https://icons.duckduckgo.com/ip3/${name}.ico`]),
+    names.flatMap(name => [`https://${name}/favicon.ico`, `https://www.${name}/favicon.ico`]),
   ];
 }
 

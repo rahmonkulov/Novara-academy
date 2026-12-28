@@ -238,14 +238,34 @@ test('the liberal arts list keeps its own order and its filters in the address a
   assert.equal(new URL(colleges.buildListUrl(read('state=ME'),'KEY')).searchParams.get('school.carnegie_basic'),null);
 });
 
-test('icons: the website of a university becomes a few addresses of two icon services, and nothing else gets through',()=>{
+test('icons: the website of a university becomes a few addresses of two icon services and its own, and nothing else gets through',()=>{
   const icons=load('app/site-icons.ts');
   assert.deepEqual(['https://www2.oakwood.edu/','http://www.tsinghua.edu.cn/en/','https://u-tokyo.ac.jp','ftp://x','',null,'https://localhost/','https://127.0.0.1/'].map(icons.hostOf),['oakwood.edu','tsinghua.edu.cn','u-tokyo.ac.jp','','','','','']);
   assert.deepEqual(['web.mit.edu','eng.hit.edu.cn','ox.ac.uk','ethz.ch','univ-paris1.fr','manchester.unh.edu'].map(icons.baseOf),['mit.edu','hit.edu.cn','ox.ac.uk','ethz.ch','univ-paris1.fr','unh.edu']);
   assert.deepEqual(['stanford.edu','a','evil.com/x','x.edu:80','../x.edu','X.EDU','-a.edu',null].map(value=>icons.parseHost(value)),['stanford.edu',null,null,null,null,null,null,null]);
   const sizes=host=>plain(icons.iconSources(host)).map(urls=>urls.length);
-  assert.deepEqual([sizes('stanford.edu'),sizes('web.mit.edu')],[[3,2],[6,4]]);
-  assert.deepEqual(plain(icons.iconSources('stanford.edu')).map(urls=>[...new Set(urls.map(url=>new URL(url).host))]),[['t3.gstatic.com'],['icons.duckduckgo.com']]);
+  assert.deepEqual([sizes('stanford.edu'),sizes('web.mit.edu')],[[3,2,2],[6,4,4]]);
+  assert.deepEqual(plain(icons.iconSources('stanford.edu')).map(urls=>[...new Set(urls.map(url=>new URL(url).host))]),[['t3.gstatic.com'],['icons.duckduckgo.com'],['stanford.edu','www.stanford.edu']]);
   const png=Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,128,0,0,0,128,8]);
   assert.deepEqual([icons.iconWidth(png),icons.iconWidth(Uint8Array.from([255,216])),icons.isIcon('image/png; charset=x'),icons.isIcon('image/svg+xml'),icons.isIcon('text/html'),icons.isIcon(null)],[128,1,true,false,false,false]);
+});
+
+test('icons: the route asks the next source when one has nothing, keeps the answer, and a kept answer can still get headers',async()=>{
+  const {outputText}=ts.transpileModule(fs.readFileSync('app/api/icon/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
+  const kept=new Map();const asked=[];const exports={};let has='icons.duckduckgo.com';
+  const png='data:image/png;base64,'+Buffer.from([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,64,0,0,0,64,8]).toString('base64');
+  // Like Cloudflare, the cache gives answers with locked headers: so does fetch.
+  const cache={match:async key=>kept.has(key.url)?fetch(kept.get(key.url)):undefined,put:async(key,answer)=>{kept.set(key.url,answer.ok?png:'data:text/plain,none')}};
+  vm.runInNewContext(outputText,{exports,require:()=>load('app/site-icons.ts'),URL,Request,Response,Uint8Array,AbortSignal,caches:{default:cache},
+    fetch:async url=>{const {host}=new URL(url);asked.push(host);return host===has?fetch(png):new Response('no',{status:404,headers:{'Content-Type':'image/png'}})}});
+  const get=site=>exports.GET(new Request(`https://novara.test/api/icon?site=${site}`));
+  let answer=await get('stanford.edu');
+  assert.deepEqual([answer.status,answer.headers.get('content-type'),[...new Set(asked)]],[200,'image/png',['t3.gstatic.com','icons.duckduckgo.com']]);
+  assert.equal((await answer.arrayBuffer()).byteLength,25);
+  asked.length=0;answer=await get('stanford.edu');
+  assert.equal(asked.length,0,'the kept icon is used');
+  assert.doesNotThrow(()=>answer.headers.set('X-Test','1'));
+  has='';answer=await get('nothing.uz');
+  assert.deepEqual([answer.status,answer.headers.get('cache-control')],[404,'public, max-age=3600']);
+  assert.equal((await get('evil.com/x')).status,400);
 });
