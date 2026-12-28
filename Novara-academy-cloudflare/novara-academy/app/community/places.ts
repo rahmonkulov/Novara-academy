@@ -5,6 +5,7 @@ import {initials, signOf} from '../initials';
 import {UpstreamError, fetchJson} from '../server-cache';
 import {buildWorldDetailUrl, toWorldDetail} from '../world-lib';
 import {Refusal, digest, now, randomCode, within} from './db';
+import {FIRST, firstOf} from './first';
 import type {Person} from './people';
 import {readFeed, type Post} from './posts';
 import {LIMITS, PER_DAY, cleanLine, cleanLink, cleanText, isEmail, placeKey, sameUniversity} from './rules';
@@ -29,22 +30,91 @@ async function lookUp(key: string): Promise<Place> {
 const readPlace = (db: D1Database, key: string) =>
   db.prepare('SELECT id AS key, name, sign, country, website FROM places WHERE id = ?').bind(key).first<Place>();
 
+const placeFirst = (key: string): Place | null => {
+  const first = firstOf(key);
+  return first ? {key, name: first.name, sign: first.sign, country: first.country, website: first.website} : null;
+};
 export const findPlace = async (db: D1Database, key: string): Promise<Place> =>
+  placeFirst(key) ??
   (await readPlace(db, key)) ??
   lookUp(key).catch(error => {
     if (error instanceof UpstreamError && error.status === 404) throw new Refusal('We could not find that university.', 404);
     throw new Refusal('We could not look up this university right now. Please try again in a minute.', 503);
   });
 
-// A university that someone writes about or asks for. The first time it is kept, for the lists of posts.
+// A university that someone writes about, joins or asks for. The first time it is kept, for the lists.
 export async function placeOf(db: D1Database, key: string): Promise<Place> {
   const place = await findPlace(db, key);
   await db.prepare('INSERT INTO places (id, name, sign, country, website) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(key, place.name, place.sign, place.country, place.website).run();
   return place;
 }
 
+// Keeps the names of universities that someone put on their list. A long list from before the account comes at once, so
+// only a few are looked up now; the others get their name when someone writes in their community.
+export async function nameThem(db: D1Database, pages: unknown, most = 4): Promise<void> {
+  const keys = [...new Set((Array.isArray(pages) ? pages : []).map(placeKey).filter(key => key !== null))];
+  const {results} = await db.prepare('SELECT id FROM places WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(keys)).all<{id: string}>();
+  const known = new Set(results.map(row => row.id));
+  await Promise.all(keys.filter(key => !known.has(key)).slice(0, most).map(key => placeOf(db, key).catch(() => null)));
+}
+
 export const speaksFor = async (db: D1Database, person: Person, place: string): Promise<boolean> =>
   Boolean(await db.prepare('SELECT 1 AS x FROM officials WHERE person = ? AND place = ?').bind(person.id, place).first());
+
+// --- Communities ----------------------------------------------------------------------------------------------
+
+// Every university has one. `members` are the people who have it on their list, `open`: the university itself is here.
+export type Community = Place & {short: string; city: string; members: number; posts: number; open: boolean; joined: boolean};
+type CommunityRow = {key: string; name: string | null; sign: string; country: string; website: string; members: number; posts: number; open: number; joined: number};
+
+function toCommunity(row: CommunityRow): Community | null {
+  const first = firstOf(row.key);
+  const place = placeFirst(row.key) ?? (row.name === null ? null : {key: row.key, name: row.name, sign: row.sign, country: row.country, website: row.website});
+  return place && {...place, short: first?.short ?? place.name, city: first?.city ?? '', members: row.members, posts: row.posts, open: row.open === 1, joined: row.joined === 1};
+}
+
+// The numbers of the universities that `keys` gives, an SQL query with the column "key". ?1 is the reader.
+const COMMUNITIES = (keys: string) => `
+  SELECT k.key, l.name, l.sign, l.country, l.website,
+    (SELECT count(DISTINCT person) FROM stars WHERE place = k.key) AS members,
+    (SELECT count(*) FROM posts WHERE place = k.key AND status = 'ok') AS posts,
+    EXISTS (SELECT 1 FROM officials WHERE place = k.key) AS open,
+    EXISTS (SELECT 1 FROM stars WHERE place = k.key AND person = ?1) AS joined
+  FROM (${keys}) k LEFT JOIN places l ON l.id = k.key`;
+const FIRST_KEYS = JSON.stringify(FIRST.map(place => place.key));
+const LISTED = "SELECT value AS key FROM json_each(?2) UNION SELECT place FROM stars WHERE person = ?1 AND ?1 <> ''";
+const BUSY = `
+  UNION SELECT place FROM (SELECT place FROM stars GROUP BY place ORDER BY count(DISTINCT person) DESC LIMIT 40)
+  UNION SELECT place FROM (SELECT place FROM posts WHERE place <> '' AND status = 'ok' GROUP BY place ORDER BY count(*) DESC LIMIT 40)`;
+
+// The communities that open first, in their order, and those that the reader joined. `busy`: also the ones where
+// something happens.
+export async function readCommunities(db: D1Database, reader: Person | null, busy = false): Promise<Community[]> {
+  const {results} = await db.prepare(COMMUNITIES(busy ? LISTED + BUSY : LISTED)).bind(reader?.id ?? '', FIRST_KEYS).all<CommunityRow>();
+  const order = new Map(FIRST.map((place, i) => [place.key, i]));
+  const at = (community: Community) => order.get(community.key) ?? FIRST.length;
+  return results.map(toCommunity).filter(community => community !== null)
+    .sort((a, b) => at(a) - at(b) || b.members + b.posts - a.members - a.posts || a.name.localeCompare(b.name));
+}
+
+// One community, with what the university says about itself.
+export type CommunityPage = Community & {about: string; apply: string; contact: string; jobs: string[]};
+export async function readCommunity(db: D1Database, key: string, reader: Person | null): Promise<CommunityPage> {
+  const [place, [numbers, own, jobs]] = await Promise.all([
+    findPlace(db, key),
+    db.batch([
+      db.prepare(COMMUNITIES('SELECT ?2 AS key')).bind(reader?.id ?? '', key),
+      db.prepare('SELECT about, apply, contact FROM places WHERE id = ?').bind(key),
+      db.prepare('SELECT job FROM officials WHERE place = ? GROUP BY job ORDER BY min(since) LIMIT 6').bind(key),
+    ]),
+  ]);
+  const community = toCommunity({...(numbers.results[0] as CommunityRow), ...place})!;
+  return {
+    ...community,
+    ...((own.results[0] ?? {about: '', apply: '', contact: ''}) as Pick<CommunityPage, 'about' | 'apply' | 'contact'>),
+    jobs: (jobs.results as {job: string}[]).map(row => row.job),
+  };
+}
 
 // --- On the page of a university ------------------------------------------------------------------------------
 
@@ -53,10 +123,10 @@ export type Corner = {place: string; open: boolean; saved: number; count: number
 
 export async function readCorner(db: D1Database, key: string, reader: Person | null, most: number): Promise<Corner> {
   const [feed, [own, counts]] = await Promise.all([
-    readFeed(db, {tab: 'popular', place: key, most}, reader),
+    readFeed(db, {tab: 'all', place: key, most}, reader),
     db.batch([
       db.prepare('SELECT about, apply, contact, edited FROM places WHERE id = ?').bind(key),
-      db.prepare(`SELECT EXISTS (SELECT 1 FROM officials WHERE place = ?1) AS open, (SELECT count(*) FROM stars WHERE place = ?1) AS saved,
+      db.prepare(`SELECT EXISTS (SELECT 1 FROM officials WHERE place = ?1) AS open, (SELECT count(DISTINCT person) FROM stars WHERE place = ?1) AS saved,
         (SELECT count(*) FROM posts WHERE place = ?1 AND status = 'ok') AS count`).bind(key),
     ]),
   ]);
@@ -110,7 +180,7 @@ export async function dismiss(db: D1Database, person: Person, input: Record<stri
 // --- The page where a university works -------------------------------------------------------------------------
 
 export type OfficeView = {
-  place: Place; about: string; apply: string; contact: string;
+  place: Place; about: string; apply: string; contact: string; pinned: string;
   saved: number; questions: number; answered: number; news: number;
   waiting: Post[]; own: Post[]; people: {name: string; job: string; since: number}[];
 };
@@ -121,8 +191,8 @@ export async function readOffice(db: D1Database, person: Person, id: unknown): P
   const place = await placeOf(db, key);
   const [[page, counts, people], waiting, own] = await Promise.all([
     db.batch([
-      db.prepare('SELECT about, apply, contact FROM places WHERE id = ?').bind(key),
-      db.prepare(`SELECT (SELECT count(*) FROM stars WHERE place = ?1) AS saved,
+      db.prepare('SELECT about, apply, contact, pinned FROM places WHERE id = ?').bind(key),
+      db.prepare(`SELECT (SELECT count(DISTINCT person) FROM stars WHERE place = ?1) AS saved,
         (SELECT count(*) FROM posts WHERE place = ?1 AND status = 'ok' AND kind = 'question') AS questions,
         (SELECT count(*) FROM posts WHERE place = ?1 AND status = 'ok' AND kind = 'question' AND answered = 1) AS answered,
         (SELECT count(*) FROM posts WHERE place = ?1 AND status = 'ok' AND official = 1) AS news`).bind(key),
@@ -133,7 +203,7 @@ export async function readOffice(db: D1Database, person: Person, id: unknown): P
   ]);
   return {
     place,
-    ...(page.results[0] as Pick<OfficeView, 'about' | 'apply' | 'contact'>),
+    ...(page.results[0] as Pick<OfficeView, 'about' | 'apply' | 'contact' | 'pinned'>),
     ...(counts.results[0] as Pick<OfficeView, 'saved' | 'questions' | 'answered' | 'news'>),
     waiting,
     own,

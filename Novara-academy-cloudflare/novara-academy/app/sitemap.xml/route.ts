@@ -3,10 +3,11 @@ import {UNIVERSITIES} from '../all-deadlines';
 import {BRAND} from '../brand';
 import collegeRows from '../cds-data/colleges.json';
 import {ready} from '../community/db';
+import {FIRST, communityHref} from '../community/first';
 import {postHref} from '../community/rules';
 
 // The pages that search engines should know: the main ones, the universities with the most to read, and every post.
-const PAGES = ['/', '/universities', '/colleges', '/colleges?list=arts', '/colleges/cds', '/rankings', '/deadlines', '/scholarships', '/community', '/for-universities', '/fit', '/rules', '/privacy', '/contact'];
+const PAGES = ['/', '/universities', '/colleges', '/colleges?list=arts', '/colleges/cds', '/rankings', '/deadlines', '/scholarships', '/community', '/c', '/for-universities', '/fit', '/rules', '/privacy', '/contact'];
 const MOST = 5000;
 
 export async function GET() {
@@ -16,6 +17,7 @@ export async function GET() {
     : [];
   const urls: [path: string, day?: string][] = [
     ...PAGES.map((path): [string] => [path]),
+    ...FIRST.map((place): [string] => [communityHref(place.key)]),
     ...Object.keys(UNIVERSITIES).map((id): [string] => [`/universities/${id}`]),
     ...(collegeRows as (string | number)[][]).map(([id]): [string] => [`/colleges/${id}`]),
     ...posts.map((post): [string, string] => [postHref(post.id), new Date(post.at * 1000).toISOString().slice(0, 10)]),

@@ -12,15 +12,26 @@ export const now = (): number => Math.floor(Date.now() / 1000);
 
 const STATEMENTS = schema.replace(/--.*$/gm, '').split(';').map(statement => statement.trim()).filter(Boolean);
 const nameOf = (statement: string) => /IF NOT EXISTS (\w+)/.exec(statement)![1];
+// Columns that came after the first version, for a database that already has the table.
+const LATER: readonly [table: string, column: string, type: string][] = [
+  ['votes', 'value', 'INTEGER NOT NULL DEFAULT 1'],
+  ['places', 'pinned', "TEXT NOT NULL DEFAULT ''"],
+];
 let made = false;
-// Creates the tables and indexes that are missing, once for each running copy of the site. Two visitors at the same
-// moment both do it, which is harmless: a request of Cloudflare must not wait for the work of another one.
+// Creates the tables, indexes and columns that are missing, once for each running copy of the site. Two visitors at the
+// same moment both do it, which is harmless: a request of Cloudflare must not wait for the work of another one.
 export async function ready(db: D1Database): Promise<D1Database> {
   if (made) return db;
-  const {results} = await db.prepare('SELECT name FROM sqlite_master WHERE name IN (SELECT value FROM json_each(?))').bind(JSON.stringify(STATEMENTS.map(nameOf))).all<{name: string}>();
-  const there = new Set(results.map(row => row.name));
+  const {results} = await db.prepare('SELECT name, sql FROM sqlite_master WHERE name IN (SELECT value FROM json_each(?))').bind(JSON.stringify(STATEMENTS.map(nameOf))).all<{name: string; sql: string}>();
+  const there = new Map(results.map(row => [row.name, row.sql]));
   const missing = STATEMENTS.filter(statement => !there.has(nameOf(statement)));
   if (missing.length) await db.batch(missing.map(statement => db.prepare(statement)));
+  for (const [table, column, type] of LATER) {
+    if (!there.has(table) || new RegExp(`\\b${column}\\b`).test(there.get(table)!)) continue;
+    await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`).run().catch(error => {
+      if (!/duplicate column/i.test(String(error))) throw error; // another visitor was faster
+    });
+  }
   made = true;
   return db;
 }

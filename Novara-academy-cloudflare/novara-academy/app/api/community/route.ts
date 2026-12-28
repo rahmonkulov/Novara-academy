@@ -1,15 +1,16 @@
 import {env} from 'cloudflare:workers';
 import {Refusal, ready, visitorOf} from '../../community/db';
 import {NO_COOKIE, leave, markSeen, meOf, personOf, rename, star, tokenOf, type Person} from '../../community/people';
-import {claim, closeMessage, decide, dismiss, readCorner, readDesk, readOffice, savePage, writeMessage} from '../../community/places';
-import {edit, judge, readFeed, readPost, readReplies, remove, report, vote, writeAnswer, writePost} from '../../community/posts';
-import {PER_PAGE, isTab, placeKey, placeKeys} from '../../community/rules';
+import {claim, closeMessage, decide, dismiss, nameThem, readCorner, readDesk, readOffice, savePage, writeMessage} from '../../community/places';
+import {edit, judge, pin, readFeed, readNotes, readPost, remove, report, vote, writeAnswer, writePost} from '../../community/posts';
+import {PER_PAGE, isSort, isTab, placeKey, placeKeys} from '../../community/rules';
 
 // GET /api/community?me=1                              → the person who is signed in, or null
-// GET /api/community?tab=new&topic=&place=&page=       → posts. tab=mine&places=I1,us-2 is My list without an account
+// GET /api/community?tab=all&sort=new&topic=&q=&place= → posts, &page=1 the next ones. tab=mine&places=I1,us-2 is My list
+//                                                        without an account
 // GET /api/community?id=p…                             → one post with its answers
 // GET /api/community?corner=I172675005&most=4          → what the page of a university shows
-// GET /api/community?replies=1 | office=I… | desk=1    → for the person, for a university, for the owner of the site
+// GET /api/community?notes=1 | office=I… | desk=1      → for the person, for a university, for the owner of the site
 // POST /api/community {"do": "post", …}                → everything that changes something, see ACTIONS
 
 type Input = Record<string, unknown>;
@@ -20,9 +21,13 @@ const ACTIONS: Record<string, Action> = {
   answer: async (db, person, input) => ({id: await writeAnswer(db, person, input)}),
   edit,
   remove: (db, person, input) => remove(db, person, input.id),
-  vote: async (db, person, input) => ({score: await vote(db, person, input.id, input.on === true)}),
+  vote: async (db, person, input) => ({score: await vote(db, person, input)}),
+  pin,
   report,
-  star: (db, person, input) => star(db, person, input.pages, input.on === true),
+  star: async (db, person, input) => {
+    await star(db, person, input.pages, input.on === true);
+    if (input.on === true) await nameThem(db, input.pages);
+  },
   seen: markSeen,
   rename: (db, person, input) => rename(db, person, input.name),
   leave,
@@ -64,15 +69,22 @@ export function GET(req: Request) {
       const thread = await readPost(db, params.get('id')!, person);
       return thread ? reply(thread) : reply({error: 'This post is not here any more.'}, 404);
     }
-    if (params.has('replies') || params.has('own') || params.has('office') || params.has('desk')) {
+    if (params.has('notes') || params.has('own') || params.has('office') || params.has('desk')) {
       if (!person) throw new Refusal('Please sign in first.', 401);
-      if (params.has('replies')) return reply({replies: await readReplies(db, person)});
+      if (params.has('notes')) return reply({notes: await readNotes(db, person)});
       if (params.has('own')) return reply(await readFeed(db, {tab: 'own', page: Number(params.get('page')) || 0}, person));
       return reply(params.has('office') ? await readOffice(db, person, params.get('office')) : await readDesk(db, person));
     }
-    const tab = params.get('tab');
-    const places = params.has('places') ? placeKeys(params.get('places')!.split(',')) : undefined;
-    return reply(await readFeed(db, {tab: isTab(tab) ? tab : 'popular', topic: params.get('topic') ?? '', place: placeKey(params.get('place')), places, page: Number(params.get('page')) || 0}, person));
+    const [tab, sort] = [params.get('tab'), params.get('sort')];
+    return reply(await readFeed(db, {
+      tab: isTab(tab) ? tab : 'all',
+      sort: isSort(sort) ? sort : undefined,
+      topic: params.get('topic') ?? '',
+      q: params.get('q') ?? '',
+      place: placeKey(params.get('place')),
+      places: params.has('places') ? placeKeys(params.get('places')!.split(',')) : undefined,
+      page: Number(params.get('page')) || 0,
+    }, person));
   });
 }
 

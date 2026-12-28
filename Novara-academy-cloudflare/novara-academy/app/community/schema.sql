@@ -1,4 +1,4 @@
--- The community in the DATA_DB database. store.ts creates these tables on the first request. Times are seconds since 1970.
+-- The community in the DATA_DB database. db.ts creates these tables on the first request, and adds columns that came later. Times are seconds since 1970.
 -- Comments here hold no semicolons, because the file is cut into statements at them.
 
 -- A person is a chosen name and a code made from the number of the Google account. No email, no real name.
@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS sessions (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS sessions_person ON sessions (person);
 
--- Universities that someone wrote about. The last four columns are written by the university itself.
+-- Universities that someone wrote about or joined. The last five columns belong to the university itself. pinned is the
+-- post on top of its community.
 CREATE TABLE IF NOT EXISTS places (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -33,7 +34,8 @@ CREATE TABLE IF NOT EXISTS places (
   about TEXT NOT NULL DEFAULT '',
   apply TEXT NOT NULL DEFAULT '',
   contact TEXT NOT NULL DEFAULT '',
-  edited INTEGER NOT NULL DEFAULT 0
+  edited INTEGER NOT NULL DEFAULT 0,
+  pinned TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 
 -- People who speak for a university. job is shown next to what they write.
@@ -105,10 +107,11 @@ CREATE INDEX IF NOT EXISTS answers_post ON answers (post, created);
 CREATE INDEX IF NOT EXISTS answers_reader ON answers (reader, created DESC);
 CREATE INDEX IF NOT EXISTS answers_author ON answers (author);
 
--- item is a post or an answer
+-- item is a post or an answer, value is 1 (it helps) or -1 (it does not). score of the item is their sum.
 CREATE TABLE IF NOT EXISTS votes (
   person TEXT NOT NULL,
   item TEXT NOT NULL,
+  value INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY (person, item)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS votes_item ON votes (item);
@@ -121,7 +124,8 @@ CREATE TABLE IF NOT EXISTS reports (
   PRIMARY KEY (item, person)
 ) WITHOUT ROWID;
 
--- My list of people with an account. page is the page they starred, place its community.
+-- My list of people with an account, which is also the communities they joined. page is the page they starred, place its
+-- community.
 CREATE TABLE IF NOT EXISTS stars (
   person TEXT NOT NULL,
   page TEXT NOT NULL,

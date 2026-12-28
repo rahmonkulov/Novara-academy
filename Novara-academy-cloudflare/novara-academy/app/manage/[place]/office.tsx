@@ -1,6 +1,7 @@
 'use client';
 import {useCallback, useEffect, useState, type FormEvent} from 'react';
 import {ArrowRight, Link2} from 'lucide-react';
+import {communityHref} from '../../community/first';
 import {act, askToSignIn, useMe} from '../../community/me';
 import {Light, PostRow, TextBox, Time, nowSeconds} from '../../community/parts';
 import type {OfficeView} from '../../community/places';
@@ -151,9 +152,9 @@ export function Office({place}: {place: string}) {
     <div className="of">
       <section className="of-head">
         <div className="cx-name"><SiteIcon website={view.place.website} text={view.place.sign} /><h1>{name}</h1></div>
-        <p>{speaks ? <Light name="Your light is on" /> : 'You see this page because you run the site.'} <SoftLink href={placeHref(view.place.key)}>See your page as students do</SoftLink></p>
+        <p>{speaks ? <Light name="Your light is on" /> : 'You see this page because you run the site.'} <SoftLink href={communityHref(view.place.key)}>Your community</SoftLink> <SoftLink href={placeHref(view.place.key)}>Your page</SoftLink></p>
         <dl>
-          <div><dt>{view.saved === 1 ? 'student has' : 'students have'} you on their list</dt><dd>{view.saved.toLocaleString('en-US')}</dd></div>
+          <div><dt>{view.saved === 1 ? 'member' : 'members'} in your community</dt><dd>{view.saved.toLocaleString('en-US')}</dd></div>
           <div><dt>{view.questions === 1 ? 'question' : 'questions'} about you</dt><dd>{view.questions.toLocaleString('en-US')}</dd></div>
           <div><dt>answered by you</dt><dd>{view.answered.toLocaleString('en-US')}</dd></div>
           <div><dt>{view.news === 1 ? 'post' : 'posts'} from you</dt><dd>{view.news.toLocaleString('en-US')}</dd></div>
@@ -162,7 +163,7 @@ export function Office({place}: {place: string}) {
 
       {speaks && (
         <section aria-labelledby="announce-title">
-          <div><h2 id="announce-title">Tell students something new</h2><p>It goes to everyone who has you on their list, to the news of all universities and to your page.</p></div>
+          <div><h2 id="announce-title">Tell students something new</h2><p>It goes to every member of your community, to the news of all universities and to your page.</p></div>
           <Announce place={view.place.key} name={name} onPosted={load} />
         </section>
       )}
@@ -177,7 +178,7 @@ export function Office({place}: {place: string}) {
         </section>
       )}
       <section aria-labelledby="own-title">
-        <div><h2 id="own-title">What you posted</h2><p>Open a post to change or delete it.</p></div>
+        <div><h2 id="own-title">What you posted</h2><p>Open a post to change or delete it, or to pin it to the top of your community.</p></div>
         <div>{view.own.length ? view.own.map(post => <PostRow key={post.id} post={post} now={nowSeconds()} />) : <p>Nothing yet.</p>}</div>
       </section>
       <section aria-labelledby="people-title">

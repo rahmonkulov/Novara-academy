@@ -21,8 +21,8 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>The name you choose.</strong> Everyone sees it. It does not have to be your real one.</li>
           <li><strong>A code made from the number of your Google account,</strong> so that we know you when you come back. Google tells us your name and email while you sign in. We do not keep them. While you are signed in we keep a code made from the email, not the email itself.</li>
-          <li><strong>What you post and answer.</strong> Everyone can read it, also without an account, and search engines can find it.</li>
-          <li><strong>Your votes, your reports and My list.</strong> Nobody else sees them. A university sees how many students have it on their list, not who.</li>
+          <li><strong>What you post and answer.</strong> Everyone can read it, also without an account, and search engines can find it. All of it stands together on a page with the name you chose. Search engines are asked to leave that page out.</li>
+          <li><strong>Your votes, your reports, My list and the communities you joined.</strong> Nobody else sees them. Everyone sees how many members a community has, not who they are.</li>
           <li><strong>One cookie</strong> that keeps you signed in, for half a year. It is the only one we set.</li>
         </ul>
         <p>Google’s button is loaded only when you open the window for signing in. What Google does with it is in <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google’s privacy policy</a>.</p>

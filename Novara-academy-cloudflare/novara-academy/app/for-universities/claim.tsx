@@ -1,11 +1,12 @@
 'use client';
 import {useState, type FormEvent} from 'react';
-import {ArrowBigUp, ArrowRight, Check} from 'lucide-react';
+import {ArrowBigDown, ArrowBigUp, ArrowRight, Check} from 'lucide-react';
+import {communityHref} from '../community/first';
 import {act, askToSignIn, refresh, useMe} from '../community/me';
 import {Light} from '../community/parts';
 import {PlacePicker} from '../community/place-picker';
 import type {Claimed, Place} from '../community/places';
-import {LIMITS, placeHref} from '../community/rules';
+import {LIMITS} from '../community/rules';
 import {SiteIcon} from '../site-icon';
 import {SoftLink} from '../soft-link';
 
@@ -16,7 +17,7 @@ function Preview({place}: {place: Place | null}) {
   return (
     <figure className="fu-view" data-on={place ? true : undefined}>
       <div className="fu-ask">
-        <span className="vote" aria-hidden="true"><ArrowBigUp size={22} strokeWidth={1.8} /><span>24</span></span>
+        <span className="vote" aria-hidden="true"><span><ArrowBigUp size={21} strokeWidth={1.8} /></span><span>24</span><span><ArrowBigDown size={21} strokeWidth={1.8} /></span></span>
         <div><strong>What do you look for in a personal statement?</strong><span>A student asks</span></div>
       </div>
       <div className="fu-answer">
@@ -54,7 +55,7 @@ function Request({place}: {place: Place}) {
     return (
       <div className="fu-next">
         <button type="button" className="sh-cta" onClick={() => askToSignIn('Sign in to claim the page')}>Claim this page <ArrowRight size={17} /></button>
-        <SoftLink href={placeHref(place.key)}>See the page as it is now</SoftLink>
+        <SoftLink href={communityHref(place.key)}>See your community as it is now</SoftLink>
       </div>
     );
   }
@@ -93,7 +94,7 @@ export function ClaimPage({start}: {start: Place | null}) {
       <div className="wrap">
         <div className="fu-text">
           <h1>Turn your light on.</h1>
-          <p>Students from everywhere look up universities here and ask questions about them. Yours already has a page. Claim it, and answer them yourself.</p>
+          <p>Students from everywhere look up universities here and ask questions about them. Yours already has a page and a community. Claim them, and answer students yourself.</p>
           <div className="fu-pick">
             <span>Where do you work?</span>
             <PlacePicker value={place} onChange={setPlace} label="Where do you work?" placeholder="Type your university" />

@@ -2,18 +2,20 @@
 import {useEffect, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {ArrowLeft} from 'lucide-react';
+import {SiteIcon} from '../../site-icon';
 import {SoftLink} from '../../soft-link';
+import {communityHref, shortOf} from '../first';
 import {act, askToSignIn, useMe} from '../me';
 import {TextBox} from '../parts';
 import {PlacePicker} from '../place-picker';
-import type {Place} from '../places';
+import type {Community, Place} from '../places';
 import {LIMITS, TOPICS, hasContact, postHref, type Topic} from '../rules';
 
 // What someone typed stays in this browser until it is posted, also when they leave the page to sign in.
 const DRAFT = 'novara-draft';
 type Draft = {title: string; text: string};
 
-export function AskForm({place: given, title: givenTitle, topic: givenTopic}: {place: Place | null; title: string; topic: Topic | ''}) {
+export function AskForm({place: given, joined, title: givenTitle, topic: givenTopic}: {place: Place | null; joined: Community[]; title: string; topic: Topic | ''}) {
   const router = useRouter();
   const {me, loaded} = useMe();
   const [kind, setKind] = useState<'question' | 'talk'>('question');
@@ -64,7 +66,7 @@ export function AskForm({place: given, title: givenTitle, topic: givenTopic}: {p
 
   return (
     <>
-      <SoftLink className="quiet cx-back" href="/community"><ArrowLeft size={16} /> Community</SoftLink>
+      <SoftLink className="quiet cx-back" href={given ? communityHref(given.key) : '/community'}><ArrowLeft size={16} /> {given ? shortOf(given) : 'Community'}</SoftLink>
       <h1 className="co-title">{kind === 'question' ? 'What do you want to know?' : 'What do you want to tell others?'}</h1>
       <div className="co-grid">
         <form
@@ -79,8 +81,13 @@ export function AskForm({place: given, title: givenTitle, topic: givenTopic}: {p
             <button type="button" aria-pressed={kind === 'talk'} onClick={() => setKind('talk')}>Something to discuss</button>
           </div>
           <div className="co-field">
-            <span>Which university is it about? <em>Leave this empty if it is about none</em></span>
-            <PlacePicker value={place} onChange={setPlace} label="Which university is it about?" />
+            <span>Which community? <em>Leave this empty if it is not about one university</em></span>
+            {!place && joined.length > 0 && (
+              <div className="ask-yours">
+                {joined.slice(0, 8).map(community => <button key={community.key} type="button" className="cx-chip" onClick={() => setPlace(community)}><SiteIcon website={community.website} text={community.sign} />{community.short}</button>)}
+              </div>
+            )}
+            <PlacePicker value={place} onChange={setPlace} label="Which community?" placeholder={joined.length ? 'Or type a university' : 'Type a university'} />
           </div>
           <label className="co-field">
             <span>{kind === 'question' ? 'Your question' : 'Title'}</span>

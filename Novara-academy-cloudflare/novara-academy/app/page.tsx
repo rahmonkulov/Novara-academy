@@ -50,7 +50,7 @@ export default async function Home({searchParams}: {searchParams: Promise<Record
 
   const today = new Date().toISOString().slice(0, 10);
   const deadlines = upcoming(allDeadlines(), addDays(today, -1)); // somewhere it is still yesterday
-  const talk = await visit((db, reader) => readFeed(db, {tab: 'popular', most: 4}, reader));
+  const talk = await visit((db, reader) => readFeed(db, {tab: 'all', most: 4}, reader));
 
   return (
     <div className="home">

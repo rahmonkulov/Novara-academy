@@ -2,46 +2,14 @@
 import {useEffect, useState} from 'react';
 import {ArrowRight} from 'lucide-react';
 import {act, askToSignIn, forgetMe, refresh, signOut, useMe} from '../community/me';
-import {Light, PostRow, Time, nowSeconds} from '../community/parts';
-import type {Feed, Reply} from '../community/posts';
-import {postHref} from '../community/rules';
+import {Notes} from '../community/notes';
+import {Light, PostRow, nowSeconds} from '../community/parts';
+import type {Feed} from '../community/posts';
+import {personHref} from '../community/rules';
 import {loadJson} from '../load-json';
 import {SoftLink} from '../soft-link';
 
 const TROUBLE = 'This did not load.';
-
-function Replies() {
-  const [replies, setReplies] = useState<Reply[] | null>(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    const controller = new AbortController();
-    loadJson<{replies: Reply[]}>('/api/community?replies=1', controller.signal, TROUBLE)
-      .then(body => {
-        setReplies(body.replies);
-        if (body.replies.some(reply => reply.fresh)) void act('seen').then(refresh).catch(() => {});
-      })
-      .catch(problem => controller.signal.aborted || setError((problem as Error).message));
-    return () => controller.abort();
-  }, []);
-  return (
-    <section aria-labelledby="replies-title">
-      <h2 id="replies-title">Answers for you</h2>
-      {error ? <p className="form-error" role="alert">{error}</p> : !replies ? <div className="cx-skeleton ac-wait" /> : !replies.length ? <p>When someone answers you, you find it here.</p> : (
-        <ul className="ac-replies">
-          {replies.map(reply => (
-            <li key={reply.id} data-fresh={reply.fresh === 1 || undefined}>
-              <SoftLink href={`${postHref(reply.post)}#${reply.id}`}>
-                <span>{reply.official ? <Light name={reply.place} /> : <strong>{reply.author || 'Someone who left'}</strong>} answered in “{reply.title || 'a deleted post'}”</span>
-                <span>{reply.text}</span>
-                <Time at={reply.created} now={nowSeconds()} />
-              </SoftLink>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
 
 function Posts() {
   const [feed, setFeed] = useState<Feed | null>(null);
@@ -128,7 +96,7 @@ export function Account() {
   }
   return (
     <>
-      <section className="cx-heading"><h1>{me.name}</h1></section>
+      <section className="cx-heading"><h1>{me.name}</h1><p><SoftLink className="inline-link" href={personHref(me.name)}>See your page as others do</SoftLink></p></section>
       <div className="ac">
         {me.offices.length > 0 && (
           <section aria-labelledby="offices-title">
@@ -142,7 +110,10 @@ export function Account() {
             {me.claims.map(claim => <p key={claim.id}>{claim.status === 'no' ? `We could not confirm that you work at ${claim.name}. You can ask again with your work email.` : `${claim.name}: we are checking your request.`} <SoftLink href={`/for-universities?place=${claim.place}`}>{claim.status === 'no' ? 'Ask again' : 'See what is missing'}</SoftLink></p>)}
           </section>
         )}
-        <Replies />
+        <section aria-labelledby="notes-title">
+          <h2 id="notes-title">For you</h2>
+          <Notes />
+        </section>
         <Posts />
         <section aria-labelledby="account-title">
           <h2 id="account-title">Name and account</h2>

@@ -4,7 +4,7 @@ import {useSyncExternalStore} from 'react';
 import {hearStars, savedPages, setSavedPages} from '../site-chrome';
 import type {Me} from './people';
 
-export type Asking = {title: string} | null; // the sign-in window, and why it is open
+export type Asking = {title: string; then?: () => void} | null; // the sign-in window, why it is open, and what to do afterwards
 type State = {me: Me | null; loaded: boolean; asking: Asking};
 
 // This device remembers that someone signed in here, with their name. So the header is right at once, and visitors
@@ -62,7 +62,7 @@ function watch(onChange: () => void) {
 }
 export const useMe = (): State => useSyncExternalStore(watch, () => state, () => SERVER);
 
-export const askToSignIn = (title = 'Sign in to Novara') => set({asking: {title}});
+export const askToSignIn = (title = 'Sign in to Novara', then?: () => void) => set({asking: {title, then}});
 export const closeSignIn = () => set({asking: null});
 
 async function send<T>(url: string, method: string, body?: object): Promise<T> {
@@ -91,7 +91,9 @@ export async function enter(credential: string, name?: string): Promise<{suggest
   const pages = savedPages();
   if (pages.length) await act('star', {pages, on: true}).catch(() => {});
   await refresh();
+  const {asking} = state;
   set({asking: null});
+  asking?.then?.();
   return {};
 }
 

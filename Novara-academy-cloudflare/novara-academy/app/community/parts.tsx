@@ -1,13 +1,14 @@
 'use client';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
-import {ArrowBigUp, CalendarDays, Link2, Flag, X} from 'lucide-react';
+import {ArrowBigDown, ArrowBigUp, CalendarDays, Flag, Link2, MessageSquare, Pin, X} from 'lucide-react';
 import {SiteIcon} from '../site-icon';
 import {SoftLink} from '../soft-link';
+import {communityHref, shortOf} from './first';
 import {act, askToSignIn, useMe} from './me';
 import type {Place} from './places';
-import type {Post} from './posts';
-import {KINDS, TOPICS, ago, pieces, placeHref, plural, postHref, showDay} from './rules';
+import type {Post, Voted} from './posts';
+import {KINDS, TOPICS, ago, personHref, pieces, plural, postHref, shown, showDay} from './rules';
 
 // What posts and answers are made of. A light means that the university itself wrote this.
 
@@ -30,11 +31,12 @@ export function Body({text}: {text: string}) {
   );
 }
 
+// The community of a post.
 export function PlaceTag({place}: {place: Place}) {
   return (
-    <SoftLink className="po-place" href={placeHref(place.key)}>
+    <SoftLink className="po-place" href={communityHref(place.key)} title={place.name}>
       <SiteIcon website={place.website} text={place.sign} />
-      <span>{place.name}</span>
+      <span>{shortOf(place)}</span>
     </SoftLink>
   );
 }
@@ -50,7 +52,8 @@ export function Light({name, job}: {name: string; job?: string}) {
 }
 
 export function Who({post, fallback = 'Someone who left'}: {post: Pick<Post, 'official' | 'author' | 'job'> & {place?: Place | null}; fallback?: string}) {
-  return post.official && post.place ? <Light name={post.place.name} job={post.job} /> : <span className="po-who">{post.author || fallback}</span>;
+  if (post.official && post.place) return <Light name={shortOf(post.place)} job={post.job} />;
+  return post.author ? <SoftLink className="po-who" href={personHref(post.author)}>{post.author}</SoftLink> : <span className="po-who">{fallback}</span>;
 }
 
 export function Time({at, now, edited}: {at: number; now: number; edited?: number}) {
@@ -61,63 +64,69 @@ export function Time({at, now, edited}: {at: number; now: number; edited?: numbe
   );
 }
 
-export function Vote({id, score, voted, mine, wide = false}: {id: string; score: number; voted: boolean; mine: boolean; wide?: boolean}) {
+// Up means that it helps, down that it does not. Pressing the same arrow again takes the vote back.
+export function Vote({id, score, vote, mine, wide = false}: {id: string; score: number; vote: Voted; mine: boolean; wide?: boolean}) {
   const {me} = useMe();
-  const [state, setState] = useState({score, voted});
+  const [state, setState] = useState({score, vote});
   const [problem, setProblem] = useState('');
-  useEffect(() => setState({score, voted}), [score, voted]);
-  const press = async () => {
-    if (!me) return askToSignIn('Sign in to vote');
-    const next = {voted: !state.voted, score: state.score + (state.voted ? -1 : 1)};
-    setState(next);
+  useEffect(() => setState({score, vote}), [score, vote]);
+  const cast = async (pressed: 1 | -1) => {
+    const next: Voted = state.vote === pressed ? 0 : pressed;
+    setState({vote: next, score: shown(state.score + next - state.vote)});
     setProblem('');
     try {
-      const answer = await act<{score: number}>('vote', {id, on: next.voted});
-      setState({voted: next.voted, score: answer.score});
+      const answer = await act<{score: number}>('vote', {id, value: next});
+      setState({vote: next, score: answer.score});
     } catch (error) {
       setState(state);
       setProblem((error as Error).message);
     }
   };
-  return (
+  const arrow = (value: 1 | -1, label: string, hint: string, icon: ReactNode) => (
     <button
       type="button"
-      className="vote"
-      data-wide={wide || undefined}
-      aria-pressed={state.voted}
-      aria-label={`${plural(state.score, 'vote')}. ${state.voted ? 'Take my vote back' : 'This helps: vote for it'}`}
-      title={problem || (mine ? 'Others can vote for this' : 'This helps')}
+      aria-pressed={state.vote === value}
+      aria-label={label}
+      title={problem || (mine ? 'Others can vote for this' : hint)}
       disabled={mine}
-      onClick={press}
+      onClick={() => (me ? void cast(value) : askToSignIn('Sign in to vote', () => void cast(value)))}
     >
-      <ArrowBigUp size={22} strokeWidth={1.8} />
-      <span>{state.score}</span>
+      {icon}
     </button>
+  );
+  return (
+    <div className="vote" data-wide={wide || undefined} data-vote={state.vote || undefined} role="group" aria-label={plural(state.score, 'point')}>
+      {arrow(1, 'Vote up', 'This helps', <ArrowBigUp size={21} strokeWidth={1.8} />)}
+      <span aria-hidden="true">{state.score}</span>
+      {arrow(-1, 'Vote down', 'This does not help', <ArrowBigDown size={21} strokeWidth={1.8} />)}
+    </div>
   );
 }
 
-// A post in a list.
+// A post in a list. In the list of one community its name is left out.
 export function PostRow({post, now, withPlace = true}: {post: Post; now: number; withPlace?: boolean}) {
   const lit = post.official && Boolean(post.place);
   return (
     <article className="po" data-lit={lit || undefined}>
-      <Vote id={post.id} score={post.score} voted={post.voted} mine={post.mine} />
+      <Vote id={post.id} score={post.score} vote={post.vote} mine={post.mine} />
       <div>
         <p className="po-top">
-          {lit ? <Light name={post.place!.name} job={post.job} /> : withPlace && post.place ? <PlaceTag place={post.place} /> : null}
+          {!lit && withPlace && post.place && <PlaceTag place={post.place} />}
+          <Who post={post} />
+          <Time at={post.created} now={now} />
+          {post.pinned && !withPlace && <span className="po-pin"><Pin size={14} /> Pinned</span>}
           {post.kind !== 'question' && <span className="po-kind">{KINDS[post.kind]}</span>}
-          {post.topic && <span>{TOPICS[post.topic]}</span>}
           {post.status === 'held' && <span className="po-held">Reported, waits for a check</span>}
         </p>
         <h3><SoftLink href={postHref(post.id)}>{post.title}</SoftLink></h3>
         {post.day && <p className="po-day"><CalendarDays size={17} /> {showDay(post.day)}</p>}
         {post.text && <p className="po-text">{post.text}</p>}
-        <p className="po-end">
-          {!lit && <Who post={post} />}
-          <Time at={post.created} now={now} />
-          <SoftLink href={postHref(post.id)}>{post.answers ? plural(post.answers, 'answer') : post.kind === 'question' ? 'Answer first' : 'Say something'}</SoftLink>
+        <div className="po-tools">
+          <SoftLink className="po-tool po-talk" href={postHref(post.id)}><MessageSquare size={16} /> {post.answers ? plural(post.answers, 'answer') : post.kind === 'question' ? 'Answer first' : 'Say something'}</SoftLink>
+          <Share title={post.title} path={postHref(post.id)} />
+          {post.topic && <span className="po-topic">{TOPICS[post.topic]}</span>}
           {post.answered && !lit && <span className="po-answered"><i aria-hidden="true" />The university answered</span>}
-        </p>
+        </div>
       </div>
     </article>
   );
@@ -186,10 +195,11 @@ export function Report({id}: {id: string}) {
   );
 }
 
-export function Share({title}: {title: string}) {
+// `path`: the page to share, when it is not the one that is open.
+export function Share({title, path}: {title: string; path?: string}) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    const url = window.location.href.split('#')[0];
+    const url = path ? window.location.origin + path : window.location.href.split('#')[0];
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
       await navigator.share({title, url}).catch(() => {});
       return;
