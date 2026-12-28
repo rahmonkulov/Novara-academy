@@ -3,7 +3,7 @@
 // It needs no Google account, which matters in China, where Google is blocked. Server only.
 import {Refusal, digest, now, randomCode, within} from './db';
 import {freeName, makeKey, sessionFor, type Person} from './people';
-import {findPlace, placeOf, speaksFor, type Place} from './places';
+import {countAgain, findPlace, placeOf, speaksFor, type Place} from './places';
 import {INVITE_DAYS, LIMITS, PER_DAY, cleanLine, isEmail, nameKey, placeKey} from './rules';
 
 type Input = Record<string, unknown>;
@@ -63,6 +63,7 @@ export async function accept(db: D1Database, reader: Person | null, input: Input
     if (session) await db.prepare('DELETE FROM sessions WHERE person = ?').bind(id).run();
     throw new Refusal('This link does not work any more. It works once, and for three months. Write to us, and we send you a new one.', 410);
   }
+  countAgain();
   return {place: taken.place, ...(session && {key, cookie: session.cookie})};
 }
 

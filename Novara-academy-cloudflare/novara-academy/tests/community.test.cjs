@@ -25,7 +25,8 @@ function loader({fakes={},globals={}}={}){
 const plain=value=>JSON.parse(JSON.stringify(value));
 const rules=loader()('app/community/rules.ts');
 const places=loader()('app/community/first.ts');
-const address=loader()('app/community/feed-query.ts');
+const address=loader()('app/community/address.ts');
+const format=loader()('app/community/format.ts');
 
 // --- Rules ----------------------------------------------------------------------------------------------------
 
@@ -54,6 +55,11 @@ test('links are found, and nothing but links',()=>{
   assert.deepEqual(plain(rules.pieces('See https://www.cuhk.edu.cn/en/, or (http://x.uz/a?b=1).')),[{text:'See '},{text:'cuhk.edu.cn/en',href:'https://www.cuhk.edu.cn/en/'},{text:', or ('},{text:'x.uz/a?b=1',href:'http://x.uz/a?b=1'},{text:').'}]);
   assert.deepEqual(plain(rules.pieces('javascript:alert(1) https://localhost/x')),[{text:'javascript:alert(1) https://localhost/x'}]);
   assert.deepEqual(['javascript:alert(1)','ftp://x.uz','https://x.uz','x.uz','https://user:pw@x.uz/'].map(rules.cleanLink),['','','https://x.uz/','','']);
+  const shown=href=>plain(rules.linkParts(href));
+  assert.deepEqual(shown('https://www.cuhk.edu.cn/'),{site:'cuhk.edu.cn',page:''});
+  assert.deepEqual(shown('https://x.uz/%D1%82%D0%B5%D1%81%D1%82?a=1'),{site:'x.uz',page:'/тест'});
+  assert.deepEqual(shown('https://x.uz/%zz%E0%A4%A'),{site:'x.uz',page:'/%zz%E0%A4%A'},'broken signs must not break the list');
+  assert.deepEqual(shown('https://x.uz/%E2%80%AEgnp.exe'),{site:'x.uz',page:'/%E2%80%AEgnp.exe'},'nothing turns the direction of the text');
   assert.deepEqual(['my t.me/abc','a www.x.uz','see x.uz','IELTS 6.5'].map(rules.hasLink),[true,true,false,false]);
   assert.deepEqual(['write me: a.b@gmail.com','tg @someone','+998 90 123 45 67','IELTS 6.5, SAT 1450, 2026/2027'].map(rules.hasContact),[true,true,true,false]);
 });
@@ -77,12 +83,21 @@ test('each community has one address, and the first ones a short one',()=>{
   assert.equal(places.shortOf({key:'I889458895',name:'x'}),'HKU');assert.equal(places.shortOf({key:'I1234567',name:'Some University'}),'Some University');
 });
 
-test('the address of a list has only what is not usual',()=>{
-  const both=search=>{const state=address.parseFeed(new URLSearchParams(search));return [plain(state),address.feedSearch(state)]};
-  assert.deepEqual(both(''),[{tab:'all',sort:'hot',topic:'',q:''},'']);
-  assert.deepEqual(both('tab=open'),[{tab:'open',sort:'new',topic:'',q:''},'tab=open']);
-  assert.deepEqual(both('tab=open&sort=hot&topic=visa&q=%20how%20%20long%20'),[{tab:'open',sort:'hot',topic:'visa',q:'how long'},'tab=open&sort=hot&topic=visa&q=how+long']);
-  assert.deepEqual(both('tab=x&sort=constructor&topic=toString'),[{tab:'all',sort:'hot',topic:'',q:''},'']);
+test('every screen has one address, with only what is not usual in it',()=>{
+  const same=href=>{const route=address.routeOf(href);return route&&address.hrefOf(route)};
+  for(const href of ['/community','/community?tab=mine','/community?tab=news','/community?sort=open','/community?sort=top&t=week&topic=visa','/community?tab=news&sort=hot','/c','/c/hku','/c/hku?tab=news','/c/us-166683?sort=new','/c/abroad','/community/p000000001','/community/search?q=ielts+6.5&in=hku','/community/ask?place=hku&title=Is+it+hard%3F&topic=tests','/u/aziza','/u/aziza?show=saved','/inbox'])assert.equal(same(href),href);
+  assert.deepEqual(['/community?tab=all&sort=hot','/community?tab=open','/community?q=ielts','/community?tab=news&sort=new&t=week','/c/I889458895?sort=hot','/c/hku/','/u/Ali_Baba','/community/ask?place=&topic=x'].map(same),['/community','/community?sort=open','/community/search?q=ielts','/community?tab=news','/c/hku','/c/hku','/u/alibaba','/community/ask']);
+  assert.deepEqual(['/','/universities/I1','/community/p1','/community/other','/c/nowhere','/c/hku/x','/u/%E0%A4%A','/u/','/inbox/x','/account'].map(address.routeOf),Array(10).fill(null));
+  assert.equal(address.hrefOf(address.routeOf('/community/search?q='+encodeURIComponent('  two   words '+'x'.repeat(80)))).length,'/community/search?q='.length+60);
+});
+
+test('text: bold, italic, lists and quotes, and everything else stays as it is',()=>{
+  const {blocksOf,inlineOf,plainOf}=format;
+  assert.deepEqual(plain(blocksOf('Two lines\nof text\n\n- one\n- two\n1. first\n2) second\n> a word\n> of others\nAnd on')),[{kind:'text',lines:['Two lines','of text']},{kind:'list',ordered:false,items:['one','two']},{kind:'list',ordered:true,items:['first','second']},{kind:'quote',lines:['a word','of others']},{kind:'text',lines:['And on']}]);
+  assert.deepEqual(plain(inlineOf('I got **6.5 overall** and *not* 7, see https://x.uz/a.')),[{text:'I got '},{text:'6.5 overall',bold:true},{text:' and '},{text:'not',italic:true},{text:' 7, see '},{text:'x.uz/a',href:'https://x.uz/a'},{text:'.'}]);
+  for(const text of ['5 * 3 * 2','a*b*c','** nothing **','snake_case_name','-5 degrees','<b>x</b>','2027 *'])assert.deepEqual(plain(inlineOf(text)),[{text}],text);
+  assert.deepEqual(plain(blocksOf('-5 degrees\n2027. A year')).map(block=>block.kind),['text']);
+  assert.equal(plainOf('**Yes.** I *think*:\n\n- one\n- two\n> old'),'Yes. I think:\none\ntwo\nold');
 });
 
 test('a work email belongs to the website of the university',()=>{
@@ -138,15 +153,24 @@ async function site(){
     return {status:response.status,body:await response.json(),cookie:response.headers.get('set-cookie'),cache:response.headers.get('cache-control')};
   };
   const signIn=(credential,name,more)=>send(auth,'POST','/api/auth',{body:{credential,...(name!==undefined&&{name})},...more});
+  // Reads something. 'sort=new&place=I1' is a list and 'id=p1' a post: both come as the screen that shows them.
+  const read=async(search,more)=>{
+    if(/^(me|notes|office|desk|corner|rail|at)=/.test(search))return send(community,'GET','/api/community?'+search,more);
+    const {id,by,place,page,places,...rest}=Object.fromEntries(new URLSearchParams(search));
+    const at=id?`/community/${id}`:by?`/u/${by}?${new URLSearchParams(rest)}`:rest.q?`/community/search?${new URLSearchParams({...rest,...(place&&{in:place})})}`:`${place?`/c/${place}`:'/community'}?${new URLSearchParams(rest)}`;
+    const answer=await send(community,'GET','/api/community?'+new URLSearchParams({at,...(page&&{page}),...(places&&{places})}),more);
+    if(id)return {...answer,status:answer.body.thread?200:404,body:answer.body.thread};
+    return {...answer,body:answer.body.feed??answer.body};
+  };
   // Someone with an account. `person.do` sends an action, `person.get` reads something.
   const join=async(name,email=`${name.toLowerCase()}@gmail.com`,given=name)=>{
     const credential=await note({sub:`google-${email}`,email,given_name:given});
     const {status,cookie,body}=await signIn(credential,name,{ip:email});
     assert.equal(status,200,JSON.stringify(body));
     const own=cookie.split(';')[0];
-    return {name,cookie:own,do:(what,input={})=>send(community,'POST','/api/community',{body:{do:what,...input},cookie:own}),get:search=>send(community,'GET','/api/community?'+search,{cookie:own})};
+    return {name,cookie:own,do:(what,input={})=>send(community,'POST','/api/community',{body:{do:what,...input},cookie:own}),get:search=>read(search,{cookie:own})};
   };
-  const visitor={do:(what,input={},more)=>send(community,'POST','/api/community',{body:{do:what,...input},...more}),get:search=>send(community,'GET','/api/community?'+search)};
+  const visitor={do:(what,input={},more)=>send(community,'POST','/api/community',{body:{do:what,...input},...more}),get:search=>read(search)};
   const post=async(person,more={})=>{const {status,body}=await person.do('post',{title:'Is IELTS 6.5 enough for this one?',text:'I have 6.5.',...more});assert.equal(status,200,JSON.stringify(body));return body.id};
   const answer=async(person,id,text='Yes, it was enough for me.',more={})=>{const {status,body}=await person.do('answer',{post:id,text,...more});assert.equal(status,200,JSON.stringify(body));return body.id};
   return {clock,db,asked,google,one,two,note,signIn,send,auth,community,load,join,visitor,post,answer,rows:query=>db.sql.prepare(query).all()};
@@ -229,7 +253,7 @@ test('a question goes to the feed and to the page of the university',async()=>{
   assert.equal((await s.visitor.get(`sort=new&topic=money`)).body.posts.length,0);
   assert.equal((await s.visitor.get('sort=new&place=I139264467')).body.posts.length,0);
   await s.post(aziza,{title:'A second question about it',place:CUHK});
-  assert.equal(s.asked.filter(url=>String(url).includes('openalex')).length,1,'the university is looked up once');
+  assert.equal(s.asked.filter(url=>String(url).includes(CUHK)).length,1,'the university is looked up once');
   assert.equal((await s.visitor.get('sort=new')).cache,'no-store');
 });
 
@@ -280,8 +304,46 @@ test('the lists: hot, new, top, news, my communities, open questions and search'
   assert.deepEqual(await ids('tab=mine',sam),[]);
   await sam.do('star',{pages:['I63966007'],on:true});
   assert.deepEqual(await ids('tab=mine',sam),[fresh],'the star of the world page counts for the college page');
-  assert.deepEqual((await ids('own=1',bekzod)).sort(),[fresh,talk].sort());
-  assert.equal((await s.visitor.get('own=1')).status,401);
+  assert.deepEqual((await ids('by=bekzod')).sort(),[fresh,talk].sort());
+  // "For you" starts with the communities of the reader, "Top" can look at the last days only.
+  assert.deepEqual([(await ids(''))[0],(await ids('',sam))[0]],[old,fresh]);
+  s.clock.at+=8*DAY;const late=await s.post(aziza,{title:'A question of today'});
+  assert.deepEqual([await ids('sort=top&t=week'),(await ids('sort=top&t=month')).length,(await ids('sort=top')).length],[[late],4,4]);
+});
+
+test('a poll: nobody sees the numbers before choosing, and a choice stays',async()=>{
+  const s=await site();const [aziza,bekzod,sam]=[await s.join('Aziza'),await s.join('Bekzod'),await s.join('Sam')];
+  const status=async options=>(await aziza.do('post',{kind:'poll',title:'Which one would you choose?',options})).status;
+  assert.deepEqual([await status(undefined),await status(['HKU',' ']),await status(['HKU','hku']),await status(['a','b','c','d','e','f','g']),await status(['x'.repeat(81),'y'])],Array(5).fill(400));
+  const id=await s.post(aziza,{kind:'poll',title:'HKU or HKUST for economics?',options:[' HKU ','HKUST','Neither'],days:7});
+  const poll=async person=>(await person.get('id='+id)).body.post.poll;const closes=START/1000+7*86400;
+  assert.deepEqual(await poll(s.visitor),{options:['HKU','HKUST','Neither'],closes,mine:-1,total:0,counts:null});
+  assert.equal((await s.visitor.do('choose',{id,choice:0})).status,401);
+  assert.deepEqual((await bekzod.do('choose',{id,choice:1})).body,{options:['HKU','HKUST','Neither'],closes,mine:1,total:1,counts:[0,1,0]});
+  await bekzod.do('choose',{id,choice:0});await sam.do('choose',{id,choice:0});
+  assert.deepEqual([(await poll(bekzod)).counts,(await poll(bekzod)).mine],[[1,1,0],1],'the first choice stays');
+  assert.deepEqual([(await poll(aziza)).total,(await poll(aziza)).counts],[2,null],'also its author has to choose first');
+  assert.deepEqual(await Promise.all([3,-1,0.5,'0',undefined].map(async choice=>(await aziza.do('choose',{id,choice})).status)),Array(5).fill(400));
+  assert.equal((await aziza.do('choose',{id:await s.post(aziza,{title:'Only a question here'}),choice:0})).status,400);
+  s.clock.at+=8*DAY;assert.deepEqual((await poll(s.visitor)).counts,[1,1,0],'afterwards everyone sees them');
+  assert.equal((await aziza.do('choose',{id,choice:0})).status,400);
+  await bekzod.do('leave');assert.deepEqual((await poll(s.visitor)).counts,[1,0,0]);
+});
+
+test('posts are kept for later, a link can be shared, and general questions have a community',async()=>{
+  const s=await site();const [aziza,bekzod]=[await s.join('Aziza'),await s.join('Bekzod')];const ids=async(person,search)=>(await person.get(search)).body.posts.map(post=>post.id);
+  const one=await s.post(aziza,{title:'The first question here',place:CUHK});s.clock.at+=SECOND;const two=await s.post(aziza,{title:'The second question here'});
+  await bekzod.do('save',{id:two,on:true});s.clock.at+=SECOND;await bekzod.do('save',{id:one,on:true});await bekzod.do('save',{id:one,on:true});
+  assert.deepEqual([await ids(bekzod,'by=bekzod&show=saved'),await ids(aziza,'by=bekzod&show=saved'),await ids(s.visitor,'by=bekzod&show=saved')],[[one,two],[],[]],'what was kept last comes first, and only its owner sees it');
+  assert.deepEqual((await bekzod.get('sort=new')).body.posts.map(post=>post.saved),[true,true]);
+  await bekzod.do('save',{id:one,on:false});assert.deepEqual(await ids(bekzod,'by=bekzod&show=saved'),[two]);
+  assert.equal((await bekzod.do('save',{id:await s.answer(bekzod,one),on:true})).status,400);
+  assert.deepEqual([await ids(s.visitor,'place=abroad'),(await s.visitor.get('rail=abroad')).body.room.posts],[[two],1]);
+  const link='https://www.cuhk.edu.cn/en/page';
+  assert.equal((await aziza.do('post',{kind:'talk',title:'The new list of tests',link})).status,400,'not on the first day');
+  s.clock.at+=DAY;const shared=await s.post(aziza,{kind:'talk',title:'The new list of tests',link});
+  assert.equal((await s.visitor.get('id='+shared)).body.post.link,link);
+  assert.equal((await aziza.do('post',{kind:'talk',title:'Something with a bad link',link:'javascript:alert(1)'})).status,400);
 });
 
 test('a long list comes in pages, each post once',async()=>{
@@ -353,9 +415,8 @@ test('a community counts its members, and tells them what the university says',a
   await aziza.do('star',{pages:[HKU,CUHK],on:true});await bekzod.do('star',{pages:[HKU],on:true});await bekzod.do('star',{pages:['I63966007','us-166683'],on:true});
   assert.equal(s.asked.filter(url=>String(url).includes('openalex')).length,1,'names of the first communities are known, others are looked up once');
   const list=await load.readCommunities(s.db,await reader(bekzod));
-  assert.deepEqual([list.length,list[0].short,list[0].members,list[0].joined,list.at(-1).name,list.at(-1).members,list.at(-1).joined],[22,'HKU',2,true,'Massachusetts Institute of Technology',1,true],'both pages of MIT are one membership');
-  assert.equal((await load.readCommunities(s.db,null)).length,21,'a visitor sees the first ones');
-  assert.equal((await load.readCommunities(s.db,null,true)).length,23,'and on the page with all of them also those with members');
+  const mit=list.find(community=>community.key==='us-166683');assert.deepEqual([list.length,list[0].short,list[0].members,list[0].joined,mit.name,mit.members,mit.joined],[23,'HKU',2,true,'Massachusetts Institute of Technology',1,true],'both pages of MIT are one membership');
+  assert.deepEqual([(await load.readCommunities(s.db,null)).length,(await load.readCommunities(s.db,null)).some(community=>community.joined)],[23,false],'a visitor sees the first ones and those with members');
   s.db.sql.prepare("INSERT INTO officials SELECT id,?,'Admissions',1 FROM people WHERE name='Mei'").run(HKU);
   const page=await load.readCommunity(s.db,HKU,await reader(aziza));
   assert.deepEqual([page.name,page.members,page.open,page.joined,plain(page.jobs)],['The University of Hong Kong',2,true,true,['Admissions']]);
@@ -414,10 +475,13 @@ test('three reports hide a post until the owner looks at it',async()=>{
 test('the tables are made once, and a new one is added to those that are there',async()=>{
   const s=await site();await s.visitor.get('sort=new');
   const names=()=>s.rows("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").map(row=>row.name).sort();const all=names();
-  assert.equal(all.length,26);
+  assert.equal(all.length,30);
   s.db.sql.exec('DROP TABLE messages');
-  const load=loader({fakes:{'cloudflare:workers':{env:{DATA_DB:s.db}}}});assert.equal((await load('app/api/community/route.ts').GET(new Request('https://novara.test/api/community?tab=new'))).status,200);
+  const load=loader({fakes:{'cloudflare:workers':{env:{DATA_DB:s.db}}}});assert.equal((await load('app/api/community/route.ts').GET(new Request('https://novara.test/api/community?at=/community'))).status,200,'nothing asks for the tables while they are there');
+  assert.ok(!names().includes('messages'));await load('app/api/community/route.ts').POST(new Request('https://novara.test/api/community',{method:'POST',headers:{origin:'https://novara.test'},body:'{"do":"message","text":"Hello there"}'}));
   assert.deepEqual(names(),all);
+  // Reading makes them too when one is missing.
+  s.db.sql.exec('DROP TABLE saves');const fresh=loader({fakes:{'cloudflare:workers':{env:{DATA_DB:s.db}}}});assert.equal((await fresh('app/api/community/route.ts').GET(new Request('https://novara.test/api/community?at=/c/hku'))).status,200);assert.deepEqual(names(),all);
   // A database of the first version gets the columns that came later, and keeps its votes.
   const old=new DatabaseSync(':memory:');old.exec("CREATE TABLE votes (person TEXT NOT NULL, item TEXT NOT NULL, PRIMARY KEY (person, item)) WITHOUT ROWID;INSERT INTO votes VALUES ('a','p1');CREATE TABLE places (id TEXT PRIMARY KEY, name TEXT NOT NULL, about TEXT NOT NULL DEFAULT '') WITHOUT ROWID");
   const again=()=>loader({fakes:{'cloudflare:workers':{env:{DATA_DB:fakeD1(old)}}}})('app/community/db.ts').ready(fakeD1(old));await again();await again();
@@ -488,7 +552,9 @@ test('a personal link turns the light on once, without Google and without waitin
 
   assert.equal((await open(s,first,{job:''})).status,400);assert.equal((await open(s,first,{name:'Lingnan University'})).status,400);assert.equal((await open(s,first,{person:owner})).status,400,'the owner cannot use it up');
   assert.equal((await open(s,first,{origin:'https://evil.test'})).status,403);
+  const lit=async()=>(await s.visitor.get('at=/c')).body.rooms.find(room=>room.key===LINGNAN).open;assert.equal(await lit(),false);
   s.clock.at+=5*SECOND;const {status,body,cookie}=await open(s,first);
+  assert.equal(await lit(),true,'the list says so at once');
   assert.equal(status,200,JSON.stringify(body));assert.equal(body.place,LINGNAN);assert.match(body.key,/^([a-z2-9]{4}-){3}[a-z2-9]{4}$/);
   const mei=cookie.split(';')[0];const get=(search,own=mei)=>s.send(s.community,'GET','/api/community?'+search,{cookie:own});const act=(what,input={},own=mei)=>s.send(s.community,'POST','/api/community',{body:{do:what,...input},cookie:own});
   const me=(await get('me=1')).body;assert.deepEqual([me.name,me.admin,me.keyed,me.offices.map(({place,job})=>[place,job])],['Mei Lin',false,true,[[LINGNAN,'Undergraduate admissions']]]);
@@ -585,14 +651,52 @@ test('leaving takes everything of a person away and leaves the others alone',asy
   const s=await site();const [aziza,bekzod]=[await s.join('Aziza'),await s.join('Bekzod')];
   const answered=await s.post(aziza);const alone=await s.post(aziza,{title:'A question nobody answered'});const other=await s.post(bekzod,{title:'The question of someone else'});
   await s.answer(bekzod,answered);await s.answer(aziza,other,'My advice is this.');await aziza.do('vote',{id:other,value:1});await aziza.do('star',{pages:[CUHK],on:true});await aziza.do('claim',{place:CUHK,name:'Aziza K',job:'Assistant',email:'aziza@cuhk.edu.cn'});
+  const poll=await s.post(aziza,{kind:'poll',title:'Where do aziza and others apply?',options:['With aziza','Without']});await bekzod.do('choose',{id:poll,choice:0});await bekzod.do('save',{id:poll,on:true});await aziza.do('save',{id:other,on:true});
   const answer=await aziza.do('leave');
   assert.equal(answer.status,200);assert.match(answer.cookie,/Max-Age=0/);
-  const everything=['people','sessions','claims','officials','invites','posts','answers','votes','reports','stars'].map(table=>JSON.stringify(s.rows(`SELECT * FROM ${table}`))).join();
+  const everything=['people','sessions','claims','officials','invites','posts','answers','votes','reports','stars','polls','ballots','saves'].map(table=>JSON.stringify(s.rows(`SELECT * FROM ${table}`))).join();
   assert.ok(!/Aziza|aziza|IELTS|advice|nobody answered/.test(everything),everything);
   assert.equal((await s.visitor.get('id='+alone)).status,404);
   assert.deepEqual([(await s.visitor.get('id='+answered)).body.post.status,(await s.visitor.get('id='+answered)).body.answers.length],['gone',1]);
   const thread=(await s.visitor.get('id='+other)).body;assert.deepEqual([thread.post.score,thread.post.answers,thread.answers[0]?.text],[0,0,'']);
   await s.join('Aziza');assert.equal(s.rows('SELECT * FROM people').length,2,'the name is free again');
+});
+
+// The browser keeps every screen that was read. One post can be on many of them.
+test('the newest of a post counts on every screen',async()=>{
+  const clock={at:1000};const answers=[];const waiting=[];
+  class Clock extends Date{static now(){return clock.at}}
+  const react={createContext:()=>({}),useContext:()=>({}),useEffect(){},useSyncExternalStore:(watch,get)=>get()};
+  const store=loader({fakes:{react,'/load-json':{loadJson:()=>answers.length?Promise.resolve(answers.shift()):new Promise(done=>waiting.push(done))},'/site-chrome':{savedPages:()=>[]},'/me':{knownName:()=>'Aziza'}},globals:{Date:Clock,AbortController}})('app/community/hub/store.ts');
+  const post={id:'p000000001',title:'Old title',text:'Short',status:'ok',score:5,answers:0,answered:false,pinned:false,edited:0,vote:0,saved:false,poll:null};
+  const list=more=>({at:'home',feed:{posts:[{...post,...more}],more:false}});const page=more=>({at:'post',thread:{post:{...post,text:'The whole text',...more},answers:[]}});
+  const seen=()=>{const {title,text,score,vote,saved,answers}=store.usePost(post);return [title,text,score,vote,saved,answers]};
+  answers.push(list());await store.look('/community');
+  clock.at+=10;store.change(post.id,{vote:1,score:6});store.change(post.id,{saved:true});
+  assert.deepEqual(seen(),['Old title','Short',6,1,true,0]);
+  // A finger on the post loads its page: the list keeps the vote, gets what is new, and its own short text stays.
+  clock.at+=10;answers.push(page({title:'New title',vote:1,score:9,saved:true,answers:2}));await store.look('/community/'+post.id);
+  assert.deepEqual(seen(),['New title','Short',9,1,true,2]);
+  // An answer that was on its way before the vote was taken back does not bring the vote back.
+  clock.at+=10;const late=store.look('/community?sort=new');clock.at+=10;store.change(post.id,{vote:0,score:8});
+  waiting[0](list({vote:1,score:9,saved:true}));await late;
+  assert.deepEqual(seen().slice(2,4),[8,0]);
+  store.forgetScreens();assert.deepEqual(seen(),['Old title','Short',5,0,false,0],'another person starts from what the server says');
+});
+
+// Cloudflare stops the work of a visitor who leaves, and the promises of that work never end.
+test('nobody waits for the work of a visitor who left',async()=>{
+  const s=await site();const {prepare,batch}=s.db;const never=()=>new Promise(()=>{});const stopped={bind:()=>stopped,run:never,all:never,first:never};
+  const screens=['/community','/c','/c/hku','/community/p000000001','/u/someone'];
+  Object.assign(s.db,{prepare:()=>stopped,batch:never});
+  for(const at of screens)void s.visitor.get('at='+at);
+  await new Promise(done=>setTimeout(done,30));
+  Object.assign(s.db,{prepare,batch});
+  for(const at of screens){
+    let timer;const late=new Promise(done=>{timer=setTimeout(done,3000,{status:'still waiting'})});
+    const {status}=await Promise.race([s.visitor.get('at='+at),late]);clearTimeout(timer);
+    assert.equal(status,200,at);
+  }
 });
 
 test('without its database the community says so',async()=>{

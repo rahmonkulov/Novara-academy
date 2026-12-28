@@ -36,6 +36,18 @@ export async function ready(db: D1Database): Promise<D1Database> {
   return db;
 }
 
+// For reading. The tables are there nearly always, so nothing asks for them first, which saves a trip to the database.
+// Only when one is missing they are made, and the work starts again.
+export async function reading<T>(db: D1Database, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (made || !/no such (table|column)/i.test(String(error))) throw error;
+    await ready(db);
+    return work();
+  }
+}
+
 const LETTERS = 'abcdefghijkmnpqrstuvwxyz23456789'; // 32 of them, without l, o, 0 and 1
 export const randomCode = (length: number): string => [...crypto.getRandomValues(new Uint8Array(length))].map(byte => LETTERS[byte % 32]).join('');
 

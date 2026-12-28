@@ -1,15 +1,18 @@
 import {env} from 'cloudflare:workers';
-import {Refusal, ready, visitorOf} from '../../community/db';
+import {routeOf} from '../../community/address';
+import {Refusal, reading, ready, visitorOf} from '../../community/db';
+import {keyOf} from '../../community/first';
 import {invite, takeBack} from '../../community/invites';
-import {NO_COOKIE, changeKey, leave, markSeen, meOf, personOf, rename, star, tokenOf, type Person} from '../../community/people';
+import {NO_COOKIE, changeKey, leave, markSeen, meOf, personOf, readerOf, rename, star, tokenOf, type Person} from '../../community/people';
 import {claim, closeMessage, decide, dismiss, nameThem, readCorner, readDesk, readOffice, savePage, writeMessage} from '../../community/places';
-import {edit, judge, pin, readFeed, readNotes, readPost, remove, report, vote, writeAnswer, writePost} from '../../community/posts';
-import {PER_PAGE, isSort, isTab, placeKey, placeKeys} from '../../community/rules';
+import {choose, edit, judge, pin, readNotes, remove, report, save, vote, writeAnswer, writePost} from '../../community/posts';
+import {PER_PAGE, placeKey, placeKeys} from '../../community/rules';
+import {readPosts, readRail, readScreen} from '../../community/screens';
 
+// GET /api/community?at=/c/hku?sort=new                → what this screen shows, &page=1 the next posts of its list. With
+//                                                        &places=I1,us-2 it is My list of a visitor without an account
+// GET /api/community?rail=I889458895                   → what stands next to the posts of a community
 // GET /api/community?me=1                              → the person who is signed in, or null
-// GET /api/community?tab=all&sort=new&topic=&q=&place= → posts, &page=1 the next ones. tab=mine&places=I1,us-2 is My list
-//                                                        without an account
-// GET /api/community?id=p…                             → one post with its answers
 // GET /api/community?corner=I172675005&most=4          → what the page of a university shows
 // GET /api/community?notes=1 | office=I… | desk=1      → for the person, for a university, for the owner of the site
 // POST /api/community {"do": "post", …}                → everything that changes something, see ACTIONS
@@ -23,6 +26,8 @@ const ACTIONS: Record<string, Action> = {
   edit,
   remove: (db, person, input) => remove(db, person, input.id),
   vote: async (db, person, input) => ({score: await vote(db, person, input)}),
+  save,
+  choose,
   pin,
   report,
   star: async (db, person, input) => {
@@ -51,7 +56,7 @@ async function answer(work: (db: D1Database) => Promise<Response>): Promise<Resp
   const db = (env as unknown as {DATA_DB?: D1Database}).DATA_DB;
   if (!db) return reply({error: 'The community is not available right now.'}, 503);
   try {
-    return await work(await ready(db));
+    return await work(db);
   } catch (error) {
     if (error instanceof Refusal) return reply({error: error.message}, error.status);
     console.error('community request failed', error);
@@ -61,35 +66,32 @@ async function answer(work: (db: D1Database) => Promise<Response>): Promise<Resp
 
 export function GET(req: Request) {
   const params = new URL(req.url).searchParams;
-  return answer(async db => {
-    const person = await personOf(db, tokenOf(req));
-    if (params.has('me')) return reply(person && (await meOf(db, person)));
+  return answer(db => reading(db, async () => {
+    const token = tokenOf(req);
+    if (params.has('at')) {
+      const route = routeOf(params.get('at')!);
+      if (!route) throw new Refusal('There is no such page.', 404);
+      const reader = await readerOf(token);
+      const places = params.has('places') ? placeKeys(params.get('places')!.split(',')) : undefined;
+      const page = Math.min(500, Math.max(0, Math.floor(Number(params.get('page'))) || 0));
+      return reply(page ? await readPosts(db, route, reader, page, places) : await readScreen(db, route, reader, {places}));
+    }
+    if (params.has('rail')) {
+      const key = keyOf(params.get('rail'));
+      if (!key) throw new Refusal('We could not find that university.');
+      return reply(await readRail(db, key, await readerOf(token)));
+    }
     if (params.has('corner')) {
       const key = placeKey(params.get('corner'));
       if (!key) throw new Refusal('We could not find that university.');
-      return reply(await readCorner(db, key, person, Math.max(1, Math.min(PER_PAGE, Number(params.get('most')) || 4))));
+      return reply(await readCorner(db, key, await readerOf(token), Math.max(1, Math.min(PER_PAGE, Number(params.get('most')) || 4))));
     }
-    if (params.has('id')) {
-      const thread = await readPost(db, params.get('id')!, person);
-      return thread ? reply(thread) : reply({error: 'This post is not here any more.'}, 404);
-    }
-    if (params.has('notes') || params.has('own') || params.has('office') || params.has('desk')) {
-      if (!person) throw new Refusal('Please sign in first.', 401);
-      if (params.has('notes')) return reply({notes: await readNotes(db, person)});
-      if (params.has('own')) return reply(await readFeed(db, {tab: 'own', page: Number(params.get('page')) || 0}, person));
-      return reply(params.has('office') ? await readOffice(db, person, params.get('office')) : await readDesk(db, person));
-    }
-    const [tab, sort] = [params.get('tab'), params.get('sort')];
-    return reply(await readFeed(db, {
-      tab: isTab(tab) ? tab : 'all',
-      sort: isSort(sort) ? sort : undefined,
-      topic: params.get('topic') ?? '',
-      q: params.get('q') ?? '',
-      place: placeKey(params.get('place')),
-      places: params.has('places') ? placeKeys(params.get('places')!.split(',')) : undefined,
-      page: Number(params.get('page')) || 0,
-    }, person));
-  });
+    const person = await personOf(db, token);
+    if (params.has('me')) return reply(person && (await meOf(db, person)));
+    if (!person) throw new Refusal('Please sign in first.', 401);
+    if (params.has('notes')) return reply({notes: await readNotes(db, person)});
+    return reply(params.has('office') ? await readOffice(db, person, params.get('office')) : await readDesk(db, person));
+  }));
 }
 
 export async function POST(req: Request) {
@@ -103,6 +105,7 @@ export async function POST(req: Request) {
     return reply({error: 'Not allowed.'}, 400);
   }
   return answer(async db => {
+    await ready(db);
     const person = await personOf(db, tokenOf(req));
     if (input.do === 'message') {
       await writeMessage(db, person?.id ?? (await visitorOf(req)), input);

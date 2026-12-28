@@ -128,6 +128,30 @@ CREATE TABLE IF NOT EXISTS votes (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS votes_item ON votes (item);
 
+-- The answers to choose from in a poll, as a JSON list. After closes nobody can vote in it.
+CREATE TABLE IF NOT EXISTS polls (
+  post TEXT PRIMARY KEY,
+  options TEXT NOT NULL,
+  closes INTEGER NOT NULL
+) WITHOUT ROWID;
+
+-- What a person chose in a poll, as its place in the list, from 0. It stays as it is.
+CREATE TABLE IF NOT EXISTS ballots (
+  person TEXT NOT NULL,
+  post TEXT NOT NULL,
+  choice INTEGER NOT NULL,
+  PRIMARY KEY (person, post)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS ballots_post ON ballots (post, choice);
+
+-- Posts that a person keeps for later.
+CREATE TABLE IF NOT EXISTS saves (
+  person TEXT NOT NULL,
+  post TEXT NOT NULL,
+  added INTEGER NOT NULL,
+  PRIMARY KEY (person, post)
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS reports (
   item TEXT NOT NULL,
   person TEXT NOT NULL,

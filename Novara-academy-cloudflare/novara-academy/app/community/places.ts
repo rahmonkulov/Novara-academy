@@ -5,9 +5,9 @@ import {initials, signOf} from '../initials';
 import {UpstreamError, fetchJson} from '../server-cache';
 import {buildWorldDetailUrl, toWorldDetail} from '../world-lib';
 import {Refusal, digest, now, randomCode, within} from './db';
-import {FIRST, firstOf, firstPlace} from './first';
+import {ABROAD, FIRST, firstOf, firstPlace} from './first';
 import {INVITED, type Invited} from './invites';
-import type {Person} from './people';
+import {readAs, type Person, type Reader} from './people';
 import {readFeed, type Post} from './posts';
 import {LIMITS, PER_DAY, cleanLine, cleanLink, cleanText, isEmail, placeKey, sameUniversity} from './rules';
 
@@ -78,29 +78,53 @@ const COMMUNITIES = (keys: string) => `
     EXISTS (SELECT 1 FROM officials WHERE place = k.key) AS open,
     EXISTS (SELECT 1 FROM stars WHERE place = k.key AND person = ?1) AS joined
   FROM (${keys}) k LEFT JOIN places l ON l.id = k.key`;
-const FIRST_KEYS = JSON.stringify(FIRST.map(place => place.key));
-const LISTED = "SELECT value AS key FROM json_each(?2) UNION SELECT place FROM stars WHERE person = ?1 AND ?1 <> ''";
-const BUSY = `
+// The communities that open first, and those where something happens.
+const LISTED = `
+  SELECT value AS key FROM json_each(?2)
   UNION SELECT place FROM (SELECT place FROM stars GROUP BY place ORDER BY count(DISTINCT person) DESC LIMIT 40)
   UNION SELECT place FROM (SELECT place FROM posts WHERE place <> '' AND status = 'ok' GROUP BY place ORDER BY count(*) DESC LIMIT 40)`;
+const FIRST_KEYS = JSON.stringify(FIRST.map(place => place.key));
 
-// The communities that open first, in their order, and those that the reader joined. `busy`: also the ones where
-// something happens.
-export async function readCommunities(db: D1Database, reader: Person | null, busy = false): Promise<Community[]> {
-  const {results} = await db.prepare(COMMUNITIES(busy ? LISTED + BUSY : LISTED)).bind(reader?.id ?? '', FIRST_KEYS).all<CommunityRow>();
+// Counting all members takes the database much more work than anything else here, and the numbers are the same for
+// everyone. So they are kept for a few minutes. Only finished numbers are kept, never the promise of them: when the
+// visitor who asked first leaves, Cloudflare stops that work, and everyone who waits for it would wait forever.
+const COUNTED = 5 * 60;
+let counted: {db: D1Database; at: number; rows: CommunityRow[]} | null = null;
+// A light went on or off: the list should not wait to say so.
+export function countAgain(): void {
+  counted = null;
+}
+async function countedRows(db: D1Database): Promise<CommunityRow[]> {
+  if (counted?.db === db && counted.at > now() - COUNTED) return counted.rows;
+  const {results} = await readAs(db, COMMUNITIES(LISTED), null, FIRST_KEYS).all<CommunityRow>();
+  counted = {db, at: now(), rows: results};
+  return results;
+}
+
+// The first communities in their order, then the others, and all that the reader joined.
+export async function readCommunities(db: D1Database, reader: Reader): Promise<Community[]> {
+  const [all, joined] = await Promise.all([
+    countedRows(db),
+    reader ? readAs(db, COMMUNITIES("SELECT DISTINCT place AS key FROM stars WHERE person = ?1 AND ?1 <> ''"), reader).all<CommunityRow>().then(answer => answer.results) : [],
+  ]);
+  const rows = new Map([...all, ...joined].map(row => [row.key, row]));
   const order = new Map(FIRST.map((place, i) => [place.key, i]));
   const at = (community: Community) => order.get(community.key) ?? FIRST.length;
-  return results.map(toCommunity).filter(community => community !== null)
+  return [...rows.values()].map(toCommunity).filter(community => community !== null)
     .sort((a, b) => at(a) - at(b) || b.members + b.posts - a.members - a.posts || a.name.localeCompare(b.name));
 }
 
 // One community, with what the university says about itself.
 export type CommunityPage = Community & {about: string; apply: string; contact: string; jobs: string[]};
-export async function readCommunity(db: D1Database, key: string, reader: Person | null): Promise<CommunityPage> {
+export async function readCommunity(db: D1Database, key: string, reader: Reader): Promise<CommunityPage> {
+  if (key === ABROAD.key) {
+    const row = await db.prepare("SELECT count(*) AS n FROM posts WHERE place = '' AND status = 'ok'").first<{n: number}>();
+    return {...ABROAD, short: ABROAD.name, city: '', members: 0, posts: row?.n ?? 0, open: false, joined: false, about: '', apply: '', contact: '', jobs: []};
+  }
   const [place, [numbers, own, jobs]] = await Promise.all([
     findPlace(db, key),
     db.batch([
-      db.prepare(COMMUNITIES('SELECT ?2 AS key')).bind(reader?.id ?? '', key),
+      readAs(db, COMMUNITIES('SELECT ?2 AS key'), reader, key),
       db.prepare('SELECT about, apply, contact FROM places WHERE id = ?').bind(key),
       db.prepare('SELECT job FROM officials WHERE place = ? GROUP BY job ORDER BY min(since) LIMIT 6').bind(key),
     ]),
@@ -118,7 +142,7 @@ export async function readCommunity(db: D1Database, key: string, reader: Person 
 // `open`: someone from the university answers here.
 export type Corner = {place: string; open: boolean; saved: number; count: number; about: string; apply: string; contact: string; edited: number; posts: Post[]; more: boolean};
 
-export async function readCorner(db: D1Database, key: string, reader: Person | null, most: number): Promise<Corner> {
+export async function readCorner(db: D1Database, key: string, reader: Reader, most: number): Promise<Corner> {
   const [feed, [own, counts]] = await Promise.all([
     readFeed(db, {tab: 'all', place: key, most}, reader),
     db.batch([
@@ -166,12 +190,14 @@ export async function decide(db: D1Database, person: Person, input: Record<strin
     db.prepare('UPDATE claims SET status = ? WHERE id = ?').bind(yes ? 'yes' : 'no', row.id),
     ...(yes ? [db.prepare('INSERT INTO officials (person, place, job, since) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(row.person, row.place, row.job, now())] : []),
   ]);
+  countAgain();
 }
 
 // Someone does not work there any more.
 export async function dismiss(db: D1Database, person: Person, input: Record<string, unknown>): Promise<void> {
   if (!person.admin) throw new Refusal('Not allowed.', 403);
   await db.prepare('DELETE FROM officials WHERE place = ? AND person = (SELECT id FROM people WHERE name = ?)').bind(String(input.place), String(input.name)).run();
+  countAgain();
 }
 
 // --- The page where a university works -------------------------------------------------------------------------

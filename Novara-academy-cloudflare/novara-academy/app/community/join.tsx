@@ -36,7 +36,7 @@ export function JoinButton({community}: {community: {key: string; short: string;
         askToSignIn(`Sign in to join ${short}`, () => savedPages().some(page => placeKey(page) === key) || join());
       }}
     >
-      {joined ? <><Check size={16} strokeWidth={2.4} /> Joined</> : 'Join'}
+      {joined ? <><Check size={16} strokeWidth={2.4} /><span>Joined</span></> : 'Join'}
     </button>
   );
 }

@@ -1,3 +1,4 @@
+import {hrefOf} from './address';
 import type {Topic} from './rules';
 
 // Questions that students really have before they apply. Pressing one opens the form with it.
@@ -14,4 +15,4 @@ export const IDEAS_HERE: typeof IDEAS = [
   ['What did you write about in your personal statement?', 'essays'],
   ['What do you wish you had known before you came?', 'life'],
 ];
-export const askHref = (title: string, topic: string, place = ''): string => `/community/ask?${new URLSearchParams(Object.entries({place, title, topic}).filter(([, value]) => value))}`;
+export const askHref = (title: string, topic: Topic | '', place = ''): string => hrefOf({at: 'write', place, title, topic});

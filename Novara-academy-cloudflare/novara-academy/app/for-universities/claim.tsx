@@ -17,8 +17,8 @@ export function Preview({place, on = Boolean(place)}: {place: Place | null; on?:
   return (
     <figure className="fu-view" data-on={on || undefined}>
       <div className="fu-ask">
-        <span className="vote" aria-hidden="true"><span><ArrowBigUp size={21} strokeWidth={1.8} /></span><span>24</span><span><ArrowBigDown size={21} strokeWidth={1.8} /></span></span>
         <div><strong>What do you look for in a personal statement?</strong><span>A student asks</span></div>
+        <span className="vt fu-votes" aria-hidden="true"><ArrowBigUp size={20} strokeWidth={1.8} /> 24 <ArrowBigDown size={20} strokeWidth={1.8} /></span>
       </div>
       <div className="fu-answer">
         {place ? <SiteIcon key={place.key} website={place.website} text={place.sign} /> : <span className="school-icon" aria-hidden="true" />}

@@ -19,6 +19,16 @@ export const tokenOf = (req: Request): string | undefined => new RegExp(`(?:^|;\
 const cookie = (value: string, seconds: number) => `${COOKIE}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
 export const NO_COOKIE = cookie('', 0);
 
+// Who reads, for a query in which ?1 is the reader: a person who was looked up before, or only the code of their
+// session. Then the database finds the person while it reads, which saves a trip to it.
+export type Reader = Person | {session: string} | null;
+export const readerOf = async (token: string | undefined): Promise<Reader> => (token ? {session: await digest(token)} : null);
+const OF_SESSION = "coalesce((SELECT s.person FROM sessions s JOIN people w ON w.id = s.person WHERE s.token = ?1 AND s.expires > unixepoch() AND w.banned = 0), '')";
+export const readAs = (db: D1Database, sql: string, reader: Reader, ...values: unknown[]): D1PreparedStatement =>
+  reader && 'session' in reader
+    ? db.prepare(sql.replace(/\?1(?!\d)/g, OF_SESSION)).bind(reader.session, ...values)
+    : db.prepare(sql).bind(reader?.id ?? '', ...values);
+
 export async function personOf(db: D1Database, token: string | undefined): Promise<Person | null> {
   if (!token) return null;
   const row = await db
@@ -216,6 +226,7 @@ export const forget = (db: D1Database, id: string, everything = false): D1Prepar
     `UPDATE answers SET status = 'gone', body = '' WHERE author = ?1${everything ? '' : ' AND official = 0'}`,
     `UPDATE posts SET answers = (SELECT count(*) FROM answers a WHERE a.post = posts.id AND a.status = 'ok') WHERE id IN (SELECT post FROM answers WHERE author = ?1)`,
     `UPDATE posts SET status = 'gone', title = '', body = '', link = '' WHERE author = ?1${everything ? '' : ' AND official = 0'}`,
+    ...['polls', 'ballots', 'saves'].map(table => `DELETE FROM ${table} WHERE post IN (SELECT id FROM posts WHERE author = ?1 AND status = 'gone')`),
     "DELETE FROM reports WHERE item IN (SELECT id FROM posts WHERE author = ?1 AND status = 'gone' UNION SELECT id FROM answers WHERE author = ?1 AND status = 'gone')",
   ].map(statement => db.prepare(statement).bind(id));
 
@@ -230,7 +241,7 @@ export async function leave(db: D1Database, person: Person): Promise<void> {
       "UPDATE posts SET author = '' WHERE author = ?1",
       "UPDATE answers SET author = '' WHERE author = ?1",
       "UPDATE answers SET reader = '' WHERE reader = ?1",
-      ...['votes', 'stars', 'reports', 'claims', 'officials', 'invites', 'sessions'].map(table => `DELETE FROM ${table} WHERE person = ?1`),
+      ...['votes', 'stars', 'reports', 'claims', 'officials', 'invites', 'ballots', 'saves', 'sessions'].map(table => `DELETE FROM ${table} WHERE person = ?1`),
       'DELETE FROM people WHERE id = ?1',
     ].map(statement => db.prepare(statement).bind(person.id)),
     db.prepare("DELETE FROM posts WHERE status = 'gone' AND answers = 0 AND author = ''"),

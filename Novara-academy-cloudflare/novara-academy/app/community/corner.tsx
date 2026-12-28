@@ -4,8 +4,9 @@ import {ArrowRight, ExternalLink, Mail, MessageCircleQuestion} from 'lucide-reac
 import {loadJson} from '../load-json';
 import {SoftLink} from '../soft-link';
 import {communityHref} from './first';
+import {PostCard} from './hub/card';
 import {useMe} from './me';
-import {Body, Light, PostRow, nowSeconds} from './parts';
+import {Body, Light, nowSeconds} from './parts';
 import type {Corner} from './places';
 import {placeKey, plural} from './rules';
 
@@ -58,7 +59,7 @@ export function AskAbout({corner, page, name, reddit}: {corner: Corner | null; p
       </header>
       {corner && corner.posts.length > 0 && (
         <>
-          {corner.posts.map(post => <PostRow key={post.id} post={post} now={nowSeconds()} withPlace={false} />)}
+          {corner.posts.map(post => <PostCard key={post.id} post={post} now={nowSeconds()} withPlace={false} />)}
         </>
       )}
       <SoftLink className="more" href={communityHref(key)}>{corner && corner.count > corner.posts.length ? `All ${plural(corner.count, 'post')} in its community` : `Open the community of ${name}`} <ArrowRight size={18} /></SoftLink>

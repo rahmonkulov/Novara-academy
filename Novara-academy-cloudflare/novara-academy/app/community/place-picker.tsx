@@ -1,36 +1,12 @@
 'use client';
 import {useEffect, useId, useRef, useState} from 'react';
 import {Search, X} from 'lucide-react';
-import {DATA_VERSION, type College} from '../colleges-lib';
-import {initials, signOf} from '../initials';
-import {loadJson} from '../load-json';
 import {SiteIcon} from '../site-icon';
-import {US_COUNTRY, WORLD_DATA_VERSION, cleanWorldSearch, type WorldUniversity} from '../world-lib';
+import {cleanWorldSearch} from '../world-lib';
+import {findPlaces} from './hub/find-place';
 import type {Place} from './places';
-import {placeKey} from './rules';
 
-// Choosing one university out of more than 30,000. US colleges come from their own list, because that is where their
-// page is; the rest of the world comes from the world list.
-
-const place = (key: string, name: string, sign: string, country: string, website: string | null): Place => ({key, name, sign, country, website: website ?? ''});
-
-async function search(q: string, signal: AbortSignal): Promise<Place[]> {
-  const ask = <T,>(path: string, version: number) =>
-    loadJson<{results?: T[]}>(`${path}?${new URLSearchParams({q, v: String(version)})}`, signal, '').then(body => body.results ?? []).catch(() => [] as T[]);
-  const [colleges, world] = await Promise.all([ask<College>('/api/colleges', DATA_VERSION), ask<WorldUniversity>('/api/universities', WORLD_DATA_VERSION)]);
-  const found = [
-    ...world.map(item => ({order: item.citations ?? 0, place: place(placeKey(item.id) ?? item.id, item.name, signOf(item), [item.city, item.country].filter(Boolean).join(', '), item.website), us: item.countryCode === US_COUNTRY})),
-    ...colleges.map(item => ({order: 0, place: place(`us-${item.id}`, item.name, initials(item.name), `${item.city}, ${item.state}`, item.website), us: true})),
-  ];
-  // A US university that both lists have is shown once; one that only the world list has stays when the US list is silent.
-  const known = new Set(colleges.map(item => `us-${item.id}`));
-  const seen = new Set<string>();
-  return found
-    .filter(item => !item.us || item.place.key.startsWith('us-') || !known.size)
-    .filter(item => !seen.has(item.place.key) && seen.add(item.place.key))
-    .map(item => item.place)
-    .slice(0, 8);
-}
+// Choosing one university out of more than 30,000.
 
 export function PlacePicker({value, onChange, label, placeholder = 'Type a university', autoFocus = false}: {value: Place | null; onChange: (place: Place | null) => void; label: string; placeholder?: string; autoFocus?: boolean}) {
   const id = useId();
@@ -45,7 +21,7 @@ export function PlacePicker({value, onChange, label, placeholder = 'Type a unive
     if (q.length < 2) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      void search(q, controller.signal).then(list => {
+      void findPlaces(q, controller.signal).then(list => {
         if (controller.signal.aborted) return;
         setFound({q, list});
         setAt(0);

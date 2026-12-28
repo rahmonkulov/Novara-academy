@@ -2,40 +2,9 @@
 import {useEffect, useState} from 'react';
 import {ArrowRight} from 'lucide-react';
 import {act, askToSignIn, forgetMe, refresh, signOut, useMe} from '../community/me';
-import {Notes} from '../community/notes';
-import {Light, PostRow, nowSeconds} from '../community/parts';
-import type {Feed} from '../community/posts';
+import {Light} from '../community/parts';
 import {personHref} from '../community/rules';
-import {loadJson} from '../load-json';
 import {SoftLink} from '../soft-link';
-
-const TROUBLE = 'This did not load.';
-
-function Posts() {
-  const [feed, setFeed] = useState<Feed | null>(null);
-  const [page, setPage] = useState(0);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    const controller = new AbortController();
-    loadJson<Feed>(`/api/community?own=1&page=${page}`, controller.signal, TROUBLE)
-      .then(body => setFeed(now => ({posts: [...(page ? now?.posts ?? [] : []), ...body.posts], more: body.more})))
-      .catch(problem => controller.signal.aborted || setError((problem as Error).message));
-    return () => controller.abort();
-  }, [page]);
-  return (
-    <section id="posts" aria-labelledby="posts-title">
-      <h2 id="posts-title">My posts</h2>
-      {error ? <p className="form-error" role="alert">{error}</p> : !feed ? <div className="cx-skeleton ac-wait" /> : !feed.posts.length ? (
-        <p>You have not asked anything yet. <SoftLink href="/community/ask">Ask your first question</SoftLink></p>
-      ) : (
-        <>
-          {feed.posts.map(post => <PostRow key={post.id} post={post} now={nowSeconds()} />)}
-          {feed.more && <button type="button" className="secondary co-more" onClick={() => setPage(page + 1)}>Show more</button>}
-        </>
-      )}
-    </section>
-  );
-}
 
 function Name({name}: {name: string}) {
   const [value, setValue] = useState(name);
@@ -114,7 +83,7 @@ export function Account() {
   }
   return (
     <>
-      <section className="cx-heading"><h1>{me.name}</h1><p><SoftLink className="inline-link" href={personHref(me.name)}>See your page as others do</SoftLink></p></section>
+      <section className="cx-heading"><h1>{me.name}</h1><p className="ac-go"><SoftLink className="inline-link" href={personHref(me.name)}>Your posts and answers</SoftLink><SoftLink className="inline-link" href={`${personHref(me.name)}?show=saved`}>Saved posts</SoftLink><SoftLink className="inline-link" href="/inbox">Inbox</SoftLink></p></section>
       <div className="ac">
         {me.offices.length > 0 && (
           <section aria-labelledby="offices-title">
@@ -128,11 +97,6 @@ export function Account() {
             {me.claims.map(claim => <p key={claim.id}>{claim.status === 'no' ? `We could not confirm that you work at ${claim.name}. You can ask again with your work email.` : `${claim.name}: we are checking your request.`} <SoftLink href={`/for-universities?place=${claim.place}`}>{claim.status === 'no' ? 'Ask again' : 'See what is missing'}</SoftLink></p>)}
           </section>
         )}
-        <section aria-labelledby="notes-title">
-          <h2 id="notes-title">For you</h2>
-          <Notes />
-        </section>
-        <Posts />
         <section aria-labelledby="account-title">
           <h2 id="account-title">Name and account</h2>
           <Name key={me.name} name={me.name} />
