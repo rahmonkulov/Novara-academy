@@ -4,7 +4,7 @@
 // and voted, and My list. The email is only looked at while they sign in.
 import {Refusal, digest, now, randomCode} from './db';
 import type {GoogleUser} from './google';
-import {cleanLine, nameKey, nameProblem, placeKey} from './rules';
+import {cleanLine, nameKey, nameProblem, placeKey, shown} from './rules';
 
 export const COOKIE = '__Host-novara';
 const DAYS = 180;
@@ -76,7 +76,7 @@ export const exit = async (db: D1Database, token: string | undefined): Promise<v
   if (token) await db.prepare('DELETE FROM sessions WHERE token = ?').bind(await digest(token)).run();
 };
 
-// --- My list ---------------------------------------------------------------------------------------------------
+// --- My list, which is also the communities a person joined ----------------------------------------------------
 
 const isPage = (page: unknown): page is string => typeof page === 'string' && placeKey(page) !== null;
 
@@ -101,26 +101,46 @@ export async function star(db: D1Database, person: Person, pages: unknown, on: b
   ]);
 }
 
+// --- The page with a name --------------------------------------------------------------------------------------
+
+// The votes for what someone wrote as a person. What they write for a university does not count, and is not shown there.
+const POINTS = (id: string) => `(SELECT coalesce(sum(score), 0) FROM posts WHERE author = ${id} AND status = 'ok' AND official = 0)
+  + (SELECT coalesce(sum(score), 0) FROM answers WHERE author = ${id} AND status = 'ok' AND official = 0)`;
+
+export type Profile = {id: string; name: string; created: number; points: number; posts: number; answers: number};
+export async function readProfile(db: D1Database, name: string): Promise<Profile | null> {
+  const row = await db.prepare(`SELECT w.id, w.name, w.created, ${POINTS('w.id')} AS points,
+      (SELECT count(*) FROM posts WHERE author = w.id AND status = 'ok' AND official = 0) AS posts,
+      (SELECT count(*) FROM answers WHERE author = w.id AND status = 'ok' AND official = 0) AS answers
+    FROM people w WHERE w.name_key = ? AND w.banned = 0`).bind(nameKey(name)).first<Profile>();
+  return row && {...row, points: shown(row.points)};
+}
+
 // --- What the header knows -------------------------------------------------------------------------------------
+
+// Posts of universities that a person joined, but did not write themselves.
+export const newsFor = (person: string): string => `p.official = 1 AND p.status = 'ok' AND p.author <> ${person} AND p.place IN (SELECT place FROM stars WHERE person = ${person})`;
 
 export type Office = {place: string; name: string; sign: string; website: string; job: string};
 export type Claim = {id: string; place: string; name: string; status: string; code: string; email: string; byGoogle: number};
-export type Me = {name: string; admin: boolean; created: number; offices: Office[]; pages: string[]; unread: number; claims: Claim[]; waiting: number};
+export type Me = {name: string; admin: boolean; created: number; points: number; offices: Office[]; pages: string[]; unread: number; claims: Claim[]; waiting: number};
 
 export async function meOf(db: D1Database, person: Person): Promise<Me> {
-  const [offices, pages, unread, claims, waiting] = await db.batch([
+  const [offices, pages, unread, claims, waiting, points] = await db.batch([
     db.prepare('SELECT o.place, l.name, l.sign, l.website, o.job FROM officials o JOIN places l ON l.id = o.place WHERE o.person = ? ORDER BY l.name').bind(person.id),
     db.prepare('SELECT page FROM stars WHERE person = ? ORDER BY added DESC').bind(person.id),
-    db.prepare("SELECT count(*) AS n FROM answers WHERE reader = ? AND created > ? AND status = 'ok'").bind(person.id, person.seen),
+    db.prepare(`SELECT (SELECT count(*) FROM answers WHERE reader = ?1 AND created > ?2 AND status = 'ok') + (SELECT count(*) FROM posts p WHERE ${newsFor('?1')} AND p.created > ?2) AS n`).bind(person.id, person.seen),
     db.prepare("SELECT c.id, c.place, l.name, c.status, c.code, c.email, c.by_google AS byGoogle FROM claims c JOIN places l ON l.id = c.place WHERE c.person = ? AND c.status <> 'yes' ORDER BY c.created DESC LIMIT 5").bind(person.id),
     // Work that waits for the owner: requests of universities, posts that were reported, letters
     db.prepare(`SELECT CASE WHEN ?1 THEN (SELECT count(*) FROM claims WHERE status = 'waiting') + (SELECT count(DISTINCT item) FROM reports) + (SELECT count(*) FROM messages) ELSE 0 END AS n`).bind(person.admin ? 1 : 0),
+    db.prepare(`SELECT ${POINTS('?1')} AS n`).bind(person.id),
   ]);
   const count = (answer: D1Result) => (answer.results[0] as {n: number}).n;
   return {
     name: person.name,
     admin: person.admin,
     created: person.created,
+    points: shown(count(points)),
     offices: offices.results as Office[],
     pages: (pages.results as {page: string}[]).map(row => row.page),
     unread: count(unread),
@@ -147,11 +167,12 @@ export const forget = (db: D1Database, id: string, everything = false): D1Prepar
 
 export async function leave(db: D1Database, person: Person): Promise<void> {
   const voted = 'SELECT item FROM votes WHERE person = ?1';
+  const without = (table: string) => `UPDATE ${table} SET score = score - (SELECT value FROM votes WHERE person = ?1 AND item = ${table}.id) WHERE id IN (${voted})`;
   await db.batch([
     ...forget(db, person.id),
     ...[
-      `UPDATE posts SET score = score - 1 WHERE id IN (${voted})`,
-      `UPDATE answers SET score = score - 1 WHERE id IN (${voted})`,
+      without('posts'),
+      without('answers'),
       "UPDATE posts SET author = '' WHERE author = ?1",
       "UPDATE answers SET author = '' WHERE author = ?1",
       "UPDATE answers SET reader = '' WHERE reader = ?1",

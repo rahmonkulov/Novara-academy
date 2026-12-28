@@ -2,7 +2,7 @@
 import {useEffect, useRef, useState, type FocusEvent, type PointerEvent} from 'react';
 import {ArrowRight, ChevronDown, Columns3, Menu, Moon, Star, Sun, X} from 'lucide-react';
 import {BRAND} from './brand';
-import {AccountMenu} from './community/account-menu';
+import {AccountMenu, NoteBell} from './community/account-menu';
 import {SignIn} from './community/sign-in';
 import {PLACES, SAVED_HREF, US_LISTS} from './explorer-lib';
 import {Logo} from './logo';
@@ -21,7 +21,7 @@ const US_NOTES: Record<(typeof US_LISTS)[number]['key'], string> = {
 };
 
 // layout.tsx sets the theme before the page is drawn. This button only switches it.
-function ThemeButton() {
+function ThemeButton({words = false}: {words?: boolean}) {
   const [dark, setDark] = useState(false);
   useEffect(() => setDark(document.documentElement.classList.contains('dark')), []);
   const flip = () => {
@@ -37,8 +37,8 @@ function ThemeButton() {
     else apply();
   };
   return (
-    <button type="button" className="sh-icon" onClick={flip} aria-label={dark ? 'Use light theme' : 'Use dark theme'}>
-      {dark ? <Sun size={19} /> : <Moon size={19} />}
+    <button type="button" className={words ? 'sh-theme-words' : 'sh-icon sh-theme'} onClick={flip} aria-label={dark ? 'Use light theme' : 'Use dark theme'}>
+      {dark ? <Sun size={19} /> : <Moon size={19} />}{words && (dark ? 'Light theme' : 'Dark theme')}
     </button>
   );
 }
@@ -166,6 +166,7 @@ export function SiteHeader({active, night = false}: {active?: Section; night?: b
         </nav>
         <div className="sh-end">
           <ThemeButton />
+          <NoteBell onOpen={close} />
           <AccountMenu onOpen={close} />
           <SoftLink href="/fit" className="sh-cta" aria-current={active === 'fit' ? 'page' : undefined} onClick={close}>Find my fit</SoftLink>
           <button type="button" className="sh-icon sh-burger" aria-expanded={sheet} aria-controls="sh-sheet" aria-label={sheet ? 'Close the menu' : 'Open the menu'} onClick={() => setSheet(!sheet)}>
@@ -182,6 +183,7 @@ export function SiteHeader({active, night = false}: {active?: Section; night?: b
           <SoftLink href="/community" {...link('community', ' sh-big')}>Community</SoftLink>
           <SoftLink href={SAVED_HREF} {...link('saved', ' sh-big')}><Star size={22} />My list{listed > 0 && <b className="sh-count">{listed}</b>}</SoftLink>
           <SoftLink href="/fit" className="sh-cta" onClick={close}>Find my fit</SoftLink>
+          <ThemeButton words />
         </nav>
         <div className="sh-more"><UniversityLinks onGo={close} /></div>
       </div>

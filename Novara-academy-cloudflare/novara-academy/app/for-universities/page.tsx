@@ -11,7 +11,7 @@ import {ClaimPage} from './claim';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: `For universities: answer students yourself · ${BRAND.name}`,
-  description: 'Your university already has a page here. Claim it for free, post your news and deadlines, and answer the questions students ask about you.',
+  description: 'Your university already has a page and a community here. Claim them for free, post your news and deadlines, and answer the questions students ask about you.',
 };
 
 const QUESTIONS: [string, string][] = [
@@ -36,7 +36,7 @@ export default async function ForUniversities({searchParams}: {searchParams: Pro
           <div>
             <article>
               <h3>Say what is new</h3>
-              <p>A new programme, a moved deadline, a changed fee. It reaches the students who have you on their list, and it stands on your page the same minute.</p>
+              <p>A new programme, a moved deadline, a changed fee. It reaches every member of your community and stands on your page the same minute. You can pin what matters most to the top.</p>
             </article>
             <article>
               <h3>Answer once, for everyone</h3>

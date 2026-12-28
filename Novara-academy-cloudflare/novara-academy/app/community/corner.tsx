@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import {ArrowRight, ExternalLink, Mail, MessageCircleQuestion} from 'lucide-react';
 import {loadJson} from '../load-json';
 import {SoftLink} from '../soft-link';
+import {communityHref} from './first';
 import {useMe} from './me';
 import {Body, Light, PostRow, nowSeconds} from './parts';
 import type {Corner} from './places';
@@ -58,9 +59,9 @@ export function AskAbout({corner, page, name, reddit}: {corner: Corner | null; p
       {corner && corner.posts.length > 0 && (
         <>
           {corner.posts.map(post => <PostRow key={post.id} post={post} now={nowSeconds()} withPlace={false} />)}
-          {corner.count > corner.posts.length && <SoftLink className="more" href={`/community?place=${key}`}>All {plural(corner.count, 'post')} <ArrowRight size={18} /></SoftLink>}
         </>
       )}
+      <SoftLink className="more" href={communityHref(key)}>{corner && corner.count > corner.posts.length ? `All ${plural(corner.count, 'post')} in its community` : `Open the community of ${name}`} <ArrowRight size={18} /></SoftLink>
       <p className="corner-end">
         {office ? <SoftLink href={`/manage/${key}`}>Open your admin page</SoftLink> : !corner?.open && <SoftLink href={`/for-universities?place=${key}`}>Do you work at {name}? Turn on its light</SoftLink>}
         {reddit && <a href={`https://www.reddit.com/search/?q=${encodeURIComponent(`"${name}"`)}`} target="_blank" rel="noopener noreferrer">What students say on Reddit <ExternalLink size={14} /></a>}

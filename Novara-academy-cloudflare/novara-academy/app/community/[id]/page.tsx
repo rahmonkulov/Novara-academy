@@ -1,10 +1,13 @@
 import type {Metadata} from 'next';
 import {BRAND} from '../../brand';
-import {SiteFooter} from '../../site-footer';
-import {SiteHeader} from '../../site-header';
 import {SoftLink} from '../../soft-link';
 import {now} from '../db';
+import {factsOf} from '../facts';
+import {FactsPanel, HomePanel} from '../panel';
+import {readCommunities, readCommunity} from '../places';
 import {readFeed, readPost, type Thread} from '../posts';
+import {plural, postHref} from '../rules';
+import {Shell} from '../shell';
 import {visit} from '../visit';
 import {ThreadView} from './thread';
 
@@ -15,11 +18,14 @@ type Props = {params: Promise<{id: string}>};
 const threadOf = async (params: Props['params']) => {
   const {id} = await params;
   const found = await visit(async (db, reader) => {
-    const thread = await readPost(db, id, reader);
-    if (!thread) return {thread, near: []};
+    const [thread, communities] = await Promise.all([readPost(db, id, reader), readCommunities(db, reader)]);
+    if (!thread) return {thread, communities, community: null, near: []};
     const {place, topic} = thread.post;
-    const near = await readFeed(db, place ? {tab: 'popular', place: place.key, most: 5} : {tab: 'popular', topic, most: 5}, reader);
-    return {thread, near: near.posts.filter(post => post.id !== id).slice(0, 4)};
+    const [near, community] = await Promise.all([
+      readFeed(db, {tab: 'all', most: 5, ...(place ? {place: place.key} : {topic})}, reader),
+      place && readCommunity(db, place.key, reader),
+    ]);
+    return {thread, communities, community, near: near.posts.filter(post => post.id !== id).slice(0, 4)};
   });
   return found ?? undefined;
 };
@@ -57,20 +63,37 @@ function QuestionData({thread: {post, answers}}: {thread: Thread}) {
 
 export default async function PostPage({params}: Props) {
   const found = await threadOf(params);
+  if (!found?.thread) {
+    return (
+      <Shell communities={found?.communities}>
+        <div className="co-none co-lost">
+          <h1>{found ? 'This post is not here any more' : 'This post did not load'}</h1>
+          <p>{found ? 'Its author deleted it, or it broke the rules.' : 'Something went wrong on our side. Please open the page again in a minute.'}</p>
+          <SoftLink className="more" href="/community">All questions</SoftLink>
+        </div>
+      </Shell>
+    );
+  }
+  const {thread, communities, community, near} = found;
   return (
-    <div className="app-shell">
-      <SiteHeader active="community" />
-      <main className="cx-layout co">
-        {found?.thread && <QuestionData thread={found.thread} />}
-        {found?.thread ? <ThreadView key={found.thread.post.id} first={found.thread} near={found.near} now={now()} /> : (
-          <div className="co-none co-lost">
-            <h1>{found ? 'This post is not here any more' : 'This post did not load'}</h1>
-            <p>{found ? 'Its author deleted it, or it broke the rules.' : 'Something went wrong on our side. Please open the page again in a minute.'}</p>
-            <SoftLink className="more" href="/community">All questions</SoftLink>
-          </div>
-        )}
-      </main>
-      <SiteFooter />
-    </div>
+    <Shell
+      communities={communities}
+      current={community?.key}
+      aside={(community || near.length > 0) && (
+        <>
+          {community && <HomePanel community={community} />}
+          {near.length > 0 && (
+            <section className="co-rules">
+              <h2>{community ? `More in ${community.short}` : 'More like this'}</h2>
+              <ul className="co-near">{near.map(item => <li key={item.id}><SoftLink href={postHref(item.id)}>{item.title}</SoftLink>{item.answers > 0 && <span>{plural(item.answers, 'answer')}</span>}</li>)}</ul>
+            </section>
+          )}
+          {community && <FactsPanel community={community} facts={factsOf(community.key, new Date().toISOString().slice(0, 10))} />}
+        </>
+      )}
+    >
+      <QuestionData thread={thread} />
+      <ThreadView key={thread.post.id} first={thread} now={now()} />
+    </Shell>
   );
 }

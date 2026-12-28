@@ -6,7 +6,7 @@ import {SoftLink} from './soft-link';
 const COLUMNS: {title: string; links: [label: string, href: string][]}[] = [
   {title: 'Universities', links: [['All countries', '/universities'], ['United States', '/colleges'], ['Asia', placeHref('asia')], ['Europe', placeHref('europe')], ['Uzbekistan', placeHref('UZ')]]},
   {title: 'Plan', links: [['Rankings', '/rankings'], ['Deadlines', '/deadlines'], ['Scholarships', '/scholarships'], ['Find my fit', '/fit'], ['Common Data Set', '/colleges/cds']]},
-  {title: 'Community', links: [['Questions and answers', '/community'], ['News from universities', '/community?tab=news'], ['Rules', '/rules'], ['For universities', '/for-universities'], ['Write to us', '/contact']]},
+  {title: 'Community', links: [['Questions and answers', '/community'], ['All communities', '/c'], ['News from universities', '/community?tab=news'], ['Rules', '/rules'], ['For universities', '/for-universities'], ['Write to us', '/contact']]},
   {title: 'Yours', links: [['My list', SAVED_HREF], ['Edit my profile', '/fit?resume=1'], ['Privacy', '/privacy'], ['Delete my data', '/fit?delete=1']]},
 ];
 const SOURCES: [string, string][] = [

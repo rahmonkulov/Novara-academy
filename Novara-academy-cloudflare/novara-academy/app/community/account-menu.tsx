@@ -1,33 +1,56 @@
 'use client';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
+import {Bell} from 'lucide-react';
 import {SoftLink} from '../soft-link';
 import {askToSignIn, knownName, signOut, useMe} from './me';
+import {Notes} from './notes';
+import {usePopup} from './popup';
+import {personHref, plural} from './rules';
 
 const letterOf = (name: string) => [...name][0]?.toUpperCase() ?? '?';
+
+// The bell, for people with an account: who answered them, and what their universities say.
+export function NoteBell({onOpen}: {onOpen?: () => void}) {
+  const {me} = useMe();
+  const {open, setOpen, box} = usePopup();
+  if (!me) return null;
+  const close = () => setOpen(false);
+  return (
+    <div className="am" ref={box}>
+      <button
+        type="button"
+        className="sh-icon am-bell"
+        aria-expanded={open}
+        aria-label={me.unread ? `${me.unread} new for you` : 'What is new for you'}
+        onClick={() => {
+          setOpen(!open);
+          onOpen?.();
+        }}
+      >
+        <Bell size={19} />
+        {me.unread > 0 && !open && <b>{me.unread > 99 ? '99+' : me.unread}</b>}
+      </button>
+      {open && (
+        <div className="am-menu am-notes">
+          <strong>For you</strong>
+          <Notes most={8} onGo={close} />
+          <SoftLink href="/account" onClick={close}>See all</SoftLink>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // At the end of the header: "Sign in", or the first letter of the name with everything that belongs to the person.
 export function AccountMenu({onOpen}: {onOpen?: () => void}) {
   const {me, loaded} = useMe();
-  const [open, setOpen] = useState(false);
+  const {open, setOpen, box} = usePopup();
   const [known, setKnown] = useState<string | null>(null); // before the server has answered
-  const box = useRef<HTMLDivElement>(null);
   useEffect(() => setKnown(knownName()), []);
-  useEffect(() => {
-    if (!open) return;
-    const away = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !box.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', away);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', away);
-    };
-  }, [open]);
 
   const name = me?.name ?? (loaded ? null : known);
   if (!name) return <button type="button" className="sh-link sh-enter" onClick={() => askToSignIn()}>Sign in</button>;
-  const news = (me?.unread ?? 0) + (me?.waiting ?? 0);
+  const news = me?.waiting ?? 0;
   const close = () => setOpen(false);
   return (
     <div className="am" ref={box}>
@@ -36,7 +59,7 @@ export function AccountMenu({onOpen}: {onOpen?: () => void}) {
         className="am-me"
         data-lit={me?.offices.length ? true : undefined}
         aria-expanded={open}
-        aria-label={`${name}, your account${news ? `, ${news} new` : ''}`}
+        aria-label={`${name}, your account${news ? `, ${news} waiting` : ''}`}
         disabled={!me}
         onClick={() => {
           setOpen(!open);
@@ -48,9 +71,9 @@ export function AccountMenu({onOpen}: {onOpen?: () => void}) {
       </button>
       {open && me && (
         <div className="am-menu">
-          <strong>{name}</strong>
-          <SoftLink href="/account" onClick={close}>Answers for you{me.unread > 0 && <b className="sh-count">{me.unread}</b>}</SoftLink>
-          <SoftLink href="/account#posts" onClick={close}>My posts</SoftLink>
+          <strong>{name}<span>{plural(me.points, 'point')}</span></strong>
+          <SoftLink href={personHref(name)} onClick={close}>My page</SoftLink>
+          <SoftLink href="/community?tab=mine" onClick={close}>My communities</SoftLink>
           {me.offices.map(office => <SoftLink key={office.place} className="am-office" href={`/manage/${office.place}`} onClick={close}><i aria-hidden="true" />{office.name}</SoftLink>)}
           {me.admin && <SoftLink href="/admin" onClick={close}>Requests and reports{me.waiting > 0 && <b className="sh-count">{me.waiting}</b>}</SoftLink>}
           <SoftLink href="/account#name" onClick={close}>Name and account</SoftLink>

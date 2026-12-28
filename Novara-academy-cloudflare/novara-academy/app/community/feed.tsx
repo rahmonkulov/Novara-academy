@@ -1,80 +1,89 @@
 'use client';
 import {useEffect, useRef, useState} from 'react';
-import {ArrowRight, MessageCircleQuestion, Star} from 'lucide-react';
-import {useAddress} from '../explorer-shell';
+import {ArrowRight, MessageCircleQuestion, Search} from 'lucide-react';
+import {useAddress, useTypedSearch} from '../explorer-shell';
 import {loadJson} from '../load-json';
 import {FilterSelect, savedPages, useSaved} from '../site-chrome';
 import {SoftLink} from '../soft-link';
-import {feedSearch, parseFeed, type FeedState} from './feed-query';
+import {cleanSearch, feedSearch, parseFeed, type FeedState} from './feed-query';
+import {shortOf} from './first';
 import {IDEAS, askHref} from './ideas';
 import {useMe} from './me';
 import {Light, PostRow, Time, nowSeconds} from './parts';
+import type {Community} from './places';
 import type {Feed, Post} from './posts';
-import {TABS, TOPICS, placeHref, postHref, type Tab, type Topic} from './rules';
+import {LIMITS, SORTS, TABS, TOPICS, postHref, type Sort, type Tab, type Topic} from './rules';
+
+// A list of posts with everything that sorts it: all of them on /community, those of one university on /c/hku.
+
+export type Room = Pick<Community, 'key' | 'short' | 'open'>;
 
 const TOPIC_OPTIONS = Object.entries(TOPICS).map(([value, label]) => ({value, label}));
 const TROUBLE = 'The posts did not load.';
-function requestOf(query: FeedState, page: number, signedIn: boolean): string {
+function requestOf(query: FeedState, page: number, signedIn: boolean, room?: Room): string {
   const params = new URLSearchParams(feedSearch(query));
+  if (room) params.set('place', room.key);
   if (query.tab === 'mine' && !signedIn) params.set('places', savedPages().join(','));
   if (page) params.set('page', String(page));
   return `/api/community?${params}`;
 }
 
-function Nothing({query, listed}: {query: FeedState; listed: number}) {
+// The way into writing. It stands above every list.
+export function Ask({room}: {room?: Room}) {
+  return (
+    <SoftLink className="co-ask" href={`/community/ask${room ? `?place=${room.key}` : ''}`}>
+      <MessageCircleQuestion size={22} strokeWidth={1.7} />
+      <span>{room ? `Ask ${room.open ? `${room.short} and its students` : `about ${room.short}`}` : 'What do you want to know?'}</span>
+      <b>Post</b>
+    </SoftLink>
+  );
+}
+
+function Ideas({room}: {room?: Room}) {
+  return <ul className="co-ideas">{IDEAS.map(([title, topic]) => <li key={title}><SoftLink href={askHref(title, topic, room?.key)}>{title}</SoftLink></li>)}</ul>;
+}
+
+function Nothing({query, listed, room}: {query: FeedState; listed: number; room?: Room}) {
+  if (query.q) {
+    return (
+      <div className="co-none">
+        <h2>Nobody has written about “{query.q}”</h2>
+        <p>Then it is a good question.</p>
+        <SoftLink className="more" href={askHref(query.q, query.topic, room?.key)}>Ask it now <ArrowRight size={18} /></SoftLink>
+      </div>
+    );
+  }
   if (query.tab === 'mine') {
     return (
       <div className="co-none">
-        <h2>{listed ? 'Nothing about your universities yet' : 'Your list is empty'}</h2>
-        <p>{listed ? 'When someone asks about a university on My list, or it posts news, you see it here.' : 'Star a university, and everything that people ask and that the university says about itself comes here.'}</p>
-        <SoftLink className="more" href="/universities">Find universities <ArrowRight size={18} /></SoftLink>
+        <h2>{listed ? 'Nothing new in your communities' : 'You have not joined a community yet'}</h2>
+        <p>{listed ? 'When someone writes there, or the university posts news, you see it here.' : 'Join the universities you think about. Everything people ask there, and everything the universities say, comes to this page.'}</p>
+        <SoftLink className="more" href="/c">{listed ? 'Find more communities' : 'Choose your communities'} <ArrowRight size={18} /></SoftLink>
       </div>
     );
   }
   if (query.tab === 'news') {
     return (
       <div className="co-none">
-        <h2>No university has posted yet</h2>
-        <p>News, moved deadlines and changed fees come here straight from the universities. Do you work at one?</p>
-        <SoftLink className="more" href="/for-universities">Turn on its light <ArrowRight size={18} /></SoftLink>
+        <h2>{room ? `${room.short} has not posted yet` : 'No university has posted yet'}</h2>
+        <p>News, moved deadlines and changed fees come here straight from the {room ? 'university' : 'universities'}. Do you work {room ? 'there' : 'at one'}?</p>
+        <SoftLink className="more" href={`/for-universities${room ? `?place=${room.key}` : ''}`}>Turn on its light <ArrowRight size={18} /></SoftLink>
       </div>
     );
   }
   if (query.tab === 'open') return <div className="co-none"><h2>Every question has an answer</h2><p>Come back later, or ask one yourself.</p></div>;
   return (
     <div className="co-none">
-      <h2>Nobody has asked {query.place || query.topic ? 'about this' : 'anything'} yet</h2>
-      <p>Be the first. Someone who was in your place a year ago knows the answer. For example:</p>
-      <ul className="co-ideas">{IDEAS.map(([title, topic]) => <li key={title}><SoftLink href={askHref(title, topic)}>{title}</SoftLink></li>)}</ul>
+      <h2>{query.topic ? 'Nobody has asked about this yet' : room ? `Be the first to ask about ${room.short}` : 'Nobody has asked anything yet'}</h2>
+      <p>Someone who was in your place a year ago knows the answer. For example:</p>
+      <Ideas room={room} />
     </div>
   );
 }
 
-function News({news, now}: {news: Post[]; now: number}) {
-  return (
-    <section className="co-news" aria-labelledby="co-news-title">
-      <h2 id="co-news-title">{news.length ? 'The lights that are on' : 'No light is on yet'}</h2>
-      {news.length ? (
-        <>
-          <ul>
-            {news.map(post => (
-              <li key={post.id}>
-                <Light name={post.place?.name ?? ''} />
-                <SoftLink href={postHref(post.id)}>{post.title}</SoftLink>
-                <Time at={post.created} now={now} />
-              </li>
-            ))}
-          </ul>
-          <p>A light means that the university itself wrote this. We checked who is behind it.</p>
-        </>
-      ) : <p>When a university answers here itself, its name gets a light. We check every one by hand.</p>}
-      <SoftLink className="more" href="/for-universities">Do you work at a university? <ArrowRight size={18} /></SoftLink>
-    </section>
-  );
-}
-
-export function CommunityFeed({first, news, now: atRequest}: {first: Feed | null; news: Post[]; now: number}) {
-  const [query, setQuery] = useAddress<FeedState>('/community', parseFeed, feedSearch);
+export function PostFeed({path, room, first, now: atRequest}: {path: string; room?: Room; first: Feed | null; now: number}) {
+  const [query, setQuery] = useAddress<FeedState>(path, parseFeed, feedSearch);
+  const [typed, setTyped] = useTypedSearch(query.q, cleanSearch, q => setQuery({...query, q}, 'replace'));
   const {me, loaded} = useMe();
   const {saved} = useSaved();
   const [now, setNow] = useState(atRequest);
@@ -84,18 +93,19 @@ export function CommunityFeed({first, news, now: atRequest}: {first: Feed | null
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const signedIn = Boolean(me);
-  const address = `${feedSearch(query)}|${query.tab === 'mine' ? signedIn : ''}`;
-  const shown = useRef(first ? address : ''); // what the server already drew
+  const listed = saved.colleges.length + saved.universities.length;
+  const address = `${feedSearch(query)}|${query.tab === 'mine' ? `${signedIn}${listed}` : ''}`;
+  const drawn = useRef(first ? address : ''); // what the server already drew
 
   useEffect(() => {
-    if (shown.current === address && !attempt) return;
+    if (drawn.current === address && !attempt) return;
     if (query.tab === 'mine' && !loaded) return; // first find out whose list
     const controller = new AbortController();
     setState('loading');
     setError('');
-    loadJson<Feed>(requestOf(query, 0, signedIn), controller.signal, TROUBLE)
+    loadJson<Feed>(requestOf(query, 0, signedIn, room), controller.signal, TROUBLE)
       .then(body => {
-        shown.current = address;
+        drawn.current = address;
         setFeed(body);
         setPage(0);
         setNow(nowSeconds());
@@ -114,7 +124,7 @@ export function CommunityFeed({first, news, now: atRequest}: {first: Feed | null
     setState('more');
     setError('');
     try {
-      const next = await loadJson<Feed>(requestOf(query, page + 1, signedIn), new AbortController().signal, TROUBLE);
+      const next = await loadJson<Feed>(requestOf(query, page + 1, signedIn, room), new AbortController().signal, TROUBLE);
       const known = new Set(feed?.posts.map(post => post.id)); // new posts move the pages while someone reads
       setFeed({posts: [...(feed?.posts ?? []), ...next.posts.filter(post => !known.has(post.id))], more: next.more});
       setPage(page + 1);
@@ -123,66 +133,66 @@ export function CommunityFeed({first, news, now: atRequest}: {first: Feed | null
     }
     setState('');
   };
-  const place = query.place ? feed?.posts.find(post => post.place?.key === query.place)?.place ?? null : null;
+  const tabs = (Object.entries(TABS) as [Tab, string][]).filter(([tab]) => !room || tab !== 'mine');
 
   return (
-    <>
-      <section className="cx-heading co-head">
-        <h1>Ask anyone.<br /><em>Even the university.</em></h1>
-        <SoftLink className="co-ask" href={query.place ? `/community/ask?place=${query.place}` : '/community/ask'}>
-          <MessageCircleQuestion size={22} strokeWidth={1.7} />
-          <span>What do you want to know?</span>
-          <b>Ask</b>
-        </SoftLink>
-      </section>
-      <div className="co-bar">
-        <nav className="cx-chips" aria-label="Which posts">
-          {(Object.entries(TABS) as [Tab, string][]).map(([tab, label]) => (
-            <SoftLink
-              key={tab}
-              href={`/community${tab === 'popular' ? '' : `?tab=${tab}`}`}
-              scroll={false}
-              className={`cx-chip${query.tab === tab ? ' cx-chip-active' : ''}`}
-              aria-current={query.tab === tab ? 'page' : undefined}
-              onChoose={() => {
-                setQuery({...query, tab});
-                return true;
-              }}
-            >
-              {tab === 'news' && <i className="lamp" aria-hidden="true" />}{tab === 'mine' && <Star size={14} />}{label}
-            </SoftLink>
-          ))}
-        </nav>
+    <section aria-label="Posts">
+      <nav className="cx-chips cm-tabs" data-phone={!room || undefined} aria-label="Which posts">
+        {tabs.map(([tab, label]) => (
+          <SoftLink
+            key={tab}
+            href={`${path}${tab === 'all' ? '' : `?tab=${tab}`}`}
+            className={`cx-chip${query.tab === tab ? ' cx-chip-active' : ''}`}
+            aria-current={query.tab === tab ? 'page' : undefined}
+            onChoose={() => {
+              setQuery(parseFeed(new URLSearchParams({tab})));
+              return true;
+            }}
+          >
+            {tab === 'news' && <i className="lamp" aria-hidden="true" />}{tab === 'news' && room ? `From ${room.short}` : label}
+          </SoftLink>
+        ))}
+      </nav>
+      <div className="cm-bar">
+        <div className="dl-only" role="group" aria-label="In which order">
+          {(Object.entries(SORTS) as [Sort, string][]).map(([sort, label]) => <button key={sort} type="button" aria-pressed={query.sort === sort} onClick={() => setQuery({...query, sort})}>{label}</button>)}
+        </div>
+        <label className="cm-find"><Search size={17} /><input type="search" value={typed} onChange={event => setTyped(event.target.value)} placeholder="Search" aria-label={room ? `Search in ${room.short}` : 'Search all posts'} maxLength={LIMITS.search} /></label>
         <FilterSelect label="Topic" value={query.topic} onChange={topic => setQuery({...query, topic: topic as Topic | ''})} options={TOPIC_OPTIONS} anyLabel="All topics" compact />
       </div>
-      {query.place && (
-        <p className="co-place">
-          Only about {place ? <SoftLink href={placeHref(place.key)}>{place.name}</SoftLink> : 'one university'}.{' '}
-          <button type="button" className="inline-link" onClick={() => setQuery({...query, place: null})}>Show all</button>
-        </p>
-      )}
-
-      <div className="co-grid">
-        <div aria-busy={state === 'loading' || undefined}>
-          {error ? (
-            <div className="form-error" role="alert">{error} <button type="button" className="inline-link" onClick={() => setAttempt(n => n + 1)}>Try again</button></div>
-          ) : !feed ? (
-            <div className="co-wait" aria-hidden="true">{[0, 1, 2].map(i => <div className="cx-skeleton" key={i} />)}</div>
-          ) : feed.posts.length ? (
-            <div className={state === 'loading' ? 'cx-dim' : undefined}>
-              {feed.posts.map(post => <PostRow key={post.id} post={post} now={now} withPlace={!query.place} />)}
-              {feed.more && <button type="button" className="secondary co-more" disabled={state !== ''} onClick={more}>{state === 'more' ? 'Loading…' : 'Show more'}</button>}
-            </div>
-          ) : <Nothing query={query} listed={saved.colleges.length + saved.universities.length} />}
-        </div>
-        <aside>
-          <News news={news} now={now} />
-          <section className="co-rules">
-            <h2>How we talk here</h2>
-            <p>Say where you know it from. Leave out phone numbers and emails, because everyone can read this. Be as kind as you want others to be. <SoftLink href="/rules">All rules</SoftLink></p>
-          </section>
-        </aside>
+      <div aria-busy={state === 'loading' || undefined}>
+        {error ? (
+          <div className="form-error" role="alert">{error} <button type="button" className="inline-link" onClick={() => setAttempt(n => n + 1)}>Try again</button></div>
+        ) : !feed ? (
+          <div className="co-wait" aria-hidden="true">{[0, 1, 2].map(i => <div className="cx-skeleton" key={i} />)}</div>
+        ) : feed.posts.length ? (
+          <div className={state === 'loading' ? 'cx-dim' : undefined}>
+            {feed.posts.map(post => <PostRow key={post.id} post={post} now={now} withPlace={!room} />)}
+            {feed.more && <button type="button" className="secondary co-more" disabled={state !== ''} onClick={more}>{state === 'more' ? 'Loading…' : 'Show more'}</button>}
+          </div>
+        ) : <Nothing query={query} listed={listed} room={room} />}
       </div>
-    </>
+    </section>
+  );
+}
+
+// On the right of all posts: what universities wrote last, and how many of the first ones are here.
+export function Lights({news, on, of, now}: {news: Post[]; on: number; of: number; now: number}) {
+  return (
+    <section className="co-news" aria-labelledby="co-news-title">
+      <h2 id="co-news-title">{news.length ? 'The lights that are on' : 'Which light goes on first?'}</h2>
+      {news.length ? (
+        <ul>
+          {news.map(post => (
+            <li key={post.id}>
+              <Light name={post.place ? shortOf(post.place) : ''} />
+              <SoftLink href={postHref(post.id)}>{post.title}</SoftLink>
+              <Time at={post.created} now={now} />
+            </li>
+          ))}
+        </ul>
+      ) : <p>A light goes on when a university joins and answers here itself. {on ? `${on} of the first ${of} are on.` : `We are asking ${of} universities in Hong Kong and China now.`}</p>}
+      <SoftLink className="more" href="/c">See all lights <ArrowRight size={18} /></SoftLink>
+    </section>
   );
 }

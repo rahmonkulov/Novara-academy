@@ -35,15 +35,22 @@ export const TOPICS = {
 export type Topic = keyof typeof TOPICS;
 export const isTopic = (value: unknown): value is Topic => typeof value === 'string' && Object.hasOwn(TOPICS, value);
 
-export const TABS = {popular: 'Popular', new: 'New', news: 'From universities', mine: 'My list', open: 'No answer yet'} as const;
+// Which posts, and in which order.
+export const TABS = {all: 'Everything', mine: 'My communities', news: 'From universities', open: 'No answer yet'} as const;
 export type Tab = keyof typeof TABS;
 export const isTab = (value: unknown): value is Tab => typeof value === 'string' && Object.hasOwn(TABS, value);
+export const SORTS = {hot: 'Hot', new: 'New', top: 'Top'} as const;
+export type Sort = keyof typeof SORTS;
+export const isSort = (value: unknown): value is Sort => typeof value === 'string' && Object.hasOwn(SORTS, value);
+// News and open questions are read from the newest down.
+export const usualSort = (tab: string): Sort => (tab === 'all' || tab === 'mine' ? 'hot' : 'new');
 
-export const LIMITS = {titleMin: 6, title: 140, post: 5000, answerMin: 2, answer: 3000, about: 700, reason: 300, message: 2000, email: 120, job: 80, person: 60};
+export const LIMITS = {titleMin: 6, title: 140, post: 5000, answerMin: 2, answer: 3000, about: 700, reason: 300, message: 2000, email: 120, job: 80, person: 60, search: 60};
 // How often one person can do something in a day.
 export const PER_DAY = {post: 6, answer: 60, vote: 400, report: 20, claim: 3, star: 600, message: 3, enter: 200};
 export const PER_PAGE = 20;
 export const REPORTS_TO_HIDE = 3; // so many people must report a post before it waits for a check
+export const FOLDED_AT = -3; // an answer that so many more people vote down than up is folded away
 export const NEW_FOR = 24 * 60 * 60; // seconds in which a new account cannot add links, which stops most spam
 
 // Text as people type it: line breaks stay, invisible and direction-changing characters go.
@@ -102,10 +109,15 @@ export function nameProblem(name: string): string {
 }
 // "Ali Baba", "ali_baba" and "ALI.BABA" are one name.
 export const nameKey = (name: string): string => name.normalize('NFKC').toLowerCase().replace(/[ ._'’-]+/g, '');
+export const personHref = (name: string): string => `/u/${encodeURIComponent(nameKey(name))}`;
 
-// Popular first: ten times the votes are worth two days, and two answers are worth one vote.
-export const hotOf = (score: number, answers: number, created: number): number =>
-  Math.round((Math.log10(1 + Math.max(0, score) + answers / 2) + created / (2 * 86400)) * 1e5) / 1e5;
+// Votes are 1, -1 or 0. Nobody sees a number below 0: a bad post sinks, and that is enough.
+export const shown = (score: number): number => Math.max(0, score);
+// Hot first: ten times the votes are worth two days, and two answers are worth one vote.
+export function hotOf(score: number, answers: number, created: number): number {
+  const weight = score < 0 ? score : score + answers / 2;
+  return Math.round((Math.sign(weight) * Math.log10(1 + Math.abs(weight)) + created / (2 * 86400)) * 1e5) / 1e5;
+}
 
 export function ago(then: number, now: number): string {
   const seconds = Math.max(0, now - then);
@@ -118,10 +130,12 @@ export function ago(then: number, now: number): string {
 }
 
 export const isEmail = (value: string): boolean => value.length <= LIMITS.email && /^[a-z0-9._%+'-]+@[^\s@]+$/i.test(value) && Boolean(parseHost(value.split('@')[1].toLowerCase()));
+// Universities whose email has another address than their website.
+const MAILS: Record<string, string> = {'ust.hk': 'hkust.edu.hk'};
 // 'office@admissions.cuhk.edu.cn' belongs to 'https://www.cuhk.edu.cn/en'.
 export function sameUniversity(email: string, website: string | null | undefined): boolean {
   const [mail, site] = [parseHost(email.split('@')[1]?.toLowerCase()), hostOf(website)];
-  return Boolean(mail && site && baseOf(mail) === baseOf(site));
+  return Boolean(mail && site && (MAILS[baseOf(mail)] ?? baseOf(mail)) === baseOf(site));
 }
 
 // '2027-01-15' if that day exists.

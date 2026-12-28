@@ -7,4 +7,4 @@ export const IDEAS: readonly [title: string, topic: Topic][] = [
   ['What did you write about in your personal statement?', 'essays'],
   ['How long did your student visa take?', 'visa'],
 ];
-export const askHref = (title: string, topic: string): string => `/community/ask?${new URLSearchParams({title, topic})}`;
+export const askHref = (title: string, topic: string, place = ''): string => `/community/ask?${new URLSearchParams(Object.entries({place, title, topic}).filter(([, value]) => value))}`;
