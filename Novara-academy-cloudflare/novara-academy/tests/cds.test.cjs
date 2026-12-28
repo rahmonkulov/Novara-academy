@@ -192,6 +192,15 @@ test('table queries keep only known values and survive a round trip',()=>{
   }
 });
 
+test('the address of the page keeps the table, a question and side by side apart',()=>{
+  const back=search=>lib.cdsPageToSearch(lib.parseCdsPage(new URLSearchParams(search)));
+  assert.equal(back(''),'');
+  assert.deepEqual(plain(lib.parseCdsPage(new URLSearchParams(''))),plain(lib.EMPTY_CDS_PAGE));
+  for(const search of ['ask=','ask=C.125','mine=1&side=1','q=new+york&aid=half&view=costs&sort=fees&dir=desc'])assert.equal(back(search),search);
+  assert.equal(back('ask=C.125&view=costs'),'ask=C.125');
+  assert.equal(lib.cleanCdsSearch('  new   <york '),'new york');
+});
+
 test('colleges are found by nickname, city and state',()=>{
   const find=q=>lib.filterColleges(collegeRows,{...lib.EMPTY_CDS_QUERY,q},[]).map(college=>college.short);
   assert.deepEqual(find('washu'),['Washington University in St. Louis']);
