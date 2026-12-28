@@ -88,7 +88,7 @@ function Answers({post, answers, hash, lit, onWrite, writing, onSend, onEdit, on
           <button type="button" className="ct-face" aria-expanded={!closed} aria-label={closed ? 'Open this answer' : 'Fold this answer and everything below it'} onClick={() => fold(item.id)}>
             {closed ? <i><Plus size={15} strokeWidth={2.4} /></i> : official ? <PlaceIcon place={post.place!} /> : <Avatar name={readable ? item.author || '?' : '?'} />}
           </button>
-          <div>
+          <div className="ct-say">
             <header onClick={event => phone && !(event.target as HTMLElement).closest('a') && fold(item.id)}>
               {readable ? <Who post={{...item, place: post.place}} /> : <span>Deleted</span>}
               {readable && !item.official && item.author !== '' && item.author === post.author && !post.official && <span className="ct-op">{post.kind === 'question' ? 'Asked this' : 'Wrote this'}</span>}
@@ -103,7 +103,7 @@ function Answers({post, answers, hash, lit, onWrite, writing, onSend, onEdit, on
                 {here?.edit ? <Writer label="Your answer" button="Save" start={item.text} onSend={onEdit} onCancel={onCancel} /> : <Body text={item.text} />}
                 <footer>
                   <Vote id={item.id} score={item.score} vote={item.vote} mine={item.mine} />
-                  {post.status === 'ok' && <button type="button" className="act" onClick={() => (me ? onWrite({to: item.id, edit: false}) : askToSignIn('Sign in to reply', () => onWrite({to: item.id, edit: false})))}><Reply size={17} /> Reply</button>}
+                  {post.status === 'ok' && <button type="button" className="act" aria-label="Reply" onClick={() => (me ? onWrite({to: item.id, edit: false}) : askToSignIn('Sign in to reply', () => onWrite({to: item.id, edit: false})))}><Reply size={17} /><span>Reply</span></button>}
                   <AnswerMenu answer={item} onEdit={() => onWrite({to: item.id, edit: true})} onDelete={() => onDelete(item.id)} />
                 </footer>
                 {here && !here.edit && <Writer label="Your reply" button="Reply" lit={lit} onSend={onSend} onCancel={onCancel} />}
