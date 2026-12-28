@@ -39,7 +39,7 @@ function toneOf(image: HTMLImageElement): string {
     if (a < 0.6 || s < 0.25 || l < 0.08 || l > 0.9) continue;
     const hue = 60 * (high === r ? ((g - b) / d + 6) % 6 : high === g ? (b - r) / d + 2 : (r - g) / d + 4);
     const bin = bins[Math.floor(hue / 20) % 18];
-    const weight = s * a;
+    const weight = s * a * (hue > 24 && hue < 76 ? 0.3 : 1); // dark yellow is brown, so any other color of the sign is better
     bin.weight += weight;
     bin.x += Math.cos((hue * Math.PI) / 180) * weight;
     bin.y += Math.sin((hue * Math.PI) / 180) * weight;
@@ -47,13 +47,13 @@ function toneOf(image: HTMLImageElement): string {
     bin.l += l * weight;
   }
   const best = bins.reduce((a, b) => (b.weight > a.weight ? b : a));
-  if (best.weight < 6) return '';
+  if (best.weight < 4) return '';
   const hue = (Math.atan2(best.y, best.x) * 180) / Math.PI;
   return `hsl(${Math.round((hue + 360) % 360)} ${Math.round(Math.min(0.72, best.s / best.weight) * 100)}% ${Math.round(Math.max(0.24, Math.min(0.38, best.l / best.weight)) * 100)}%)`;
 }
 function useTone(website: string): string | undefined {
   const host = hostOf(website);
-  const [tone, setTone] = useState<string>();
+  const [tone, setTone] = useState(() => tones.get(host));
   useEffect(() => {
     if (!host) return;
     if (tones.has(host)) return setTone(tones.get(host));
