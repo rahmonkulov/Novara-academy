@@ -6,7 +6,7 @@ import {SiteFooter} from '../site-footer';
 import {SiteHeader} from '../site-header';
 import {SoftLink} from '../soft-link';
 import {ordinal} from '../us-standing';
-import ivy from './ivy.json';
+import {IVY as ivy, IVY_TITLE, LOW as low} from './ivy';
 import {SlopeChart} from './slope-chart';
 
 export const metadata: Metadata = {
@@ -14,7 +14,6 @@ export const metadata: Metadata = {
   description: 'Why QS ranks Dartmouth 270th in the world, and what else to look at: world rankings and official numbers about US colleges, side by side.',
 };
 
-const low = ivy.rows.reduce((a, b) => (b.qs > a.qs ? b : a));
 const lastIn = Math.max(...ivy.rows.map(row => row.admit));
 
 // Weights of the QS World University Rankings, from qs.com/insights/world-university-rankings-methodology.
@@ -52,7 +51,7 @@ export default function RankingsPage() {
             <p>Half of a QS score is about research. How hard it is to get in and how many students graduate do not count there at all.</p>
             <SoftLink className="more" href="/colleges?list=ivy">Compare the eight <ArrowRight size={18} /></SoftLink>
           </div>
-          <SlopeChart rows={ivy.rows} title="The eight Ivy League universities: their rank in the QS World University Rankings 2027 and their rank among US colleges" />
+          <SlopeChart rows={ivy.rows} title={IVY_TITLE} />
         </section>
 
         <section className="rk-qs" aria-labelledby="qs-title">

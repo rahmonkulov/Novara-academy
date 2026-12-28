@@ -346,3 +346,5 @@ h1,h2,h3{font-family:var(--display)}
 .rk-table{overflow:visible}.rk-table table{min-width:0;display:block}.rk-table thead{display:none}.rk-table tbody,.rk-table tr{display:block}.rk-table tr{padding:18px 0;border-top:1px solid var(--border)}
 .rk-table .cds-table tbody th,.rk-table .cds-table tbody td{display:block;width:auto;padding:0;border:0}.rk-table .cds-table tbody td{margin-top:6px}.rk-table .cds-table tbody td:nth-child(3){color:var(--muted)}
 }
+.slope-card{padding:28px 28px 18px;border-radius:26px;background:var(--night);color:#fff}.dark .slope-card{background:var(--card)}
+@media(max-width:760px){.slope-card{margin-inline:-20px;padding:26px 20px 14px;border-radius:0}}
