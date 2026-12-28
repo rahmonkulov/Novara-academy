@@ -8,6 +8,7 @@ import type {Desk as DeskData} from '../community/places';
 import {placeHref, plural, postHref} from '../community/rules';
 import {loadJson} from '../load-json';
 import {SoftLink} from '../soft-link';
+import {Invitations, InviteForm} from './invite';
 
 // For the owner of the site only: the server gives this data to nobody else.
 
@@ -59,7 +60,7 @@ export function Desk() {
   return (
     <div className="of">
       <section className="of-head">
-        <h1>Requests and reports</h1>
+        <h1>Manage Novara</h1>
         {desk && (
           <dl>
             <div><dt>people</dt><dd>{desk.people.toLocaleString('en-US')}</dd></div>
@@ -87,6 +88,13 @@ export function Desk() {
                 </li>
               ))}
             </ul>
+          </section>
+          <section aria-labelledby="invite-title">
+            <div><h2 id="invite-title">Invite a university</h2><p>Gmail opens with the email and a link that works once. Whoever opens the link speaks for the university at once, without a Google account and without waiting for you. So send it only to an address that stands on the university’s own website.</p></div>
+            <div>
+              <InviteForm name={me?.name ?? ''} onMade={() => void load()} />
+              <Invitations list={desk.invites} now={now} onTakeBack={row => window.confirm(`Stop the link of ${row.university}? They cannot use it any more.`) && go('take-back', {place: row.place, email: row.email})} />
+            </div>
           </section>
           <section aria-labelledby="reports-title">
             <div><h2 id="reports-title">{desk.reports.length ? `${plural(desk.reports.length, 'post')} reported` : 'Nothing is reported'}</h2><p>After three reports a post is hidden until you decide. Closing an account deletes everything this person wrote.</p></div>

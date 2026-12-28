@@ -1,6 +1,7 @@
 import {env} from 'cloudflare:workers';
 import {Refusal, ready, visitorOf} from '../../community/db';
-import {NO_COOKIE, leave, markSeen, meOf, personOf, rename, star, tokenOf, type Person} from '../../community/people';
+import {invite, takeBack} from '../../community/invites';
+import {NO_COOKIE, changeKey, leave, markSeen, meOf, personOf, rename, star, tokenOf, type Person} from '../../community/people';
 import {claim, closeMessage, decide, dismiss, nameThem, readCorner, readDesk, readOffice, savePage, writeMessage} from '../../community/places';
 import {edit, judge, pin, readFeed, readNotes, readPost, remove, report, vote, writeAnswer, writePost} from '../../community/posts';
 import {PER_PAGE, isSort, isTab, placeKey, placeKeys} from '../../community/rules';
@@ -30,11 +31,14 @@ const ACTIONS: Record<string, Action> = {
   },
   seen: markSeen,
   rename: (db, person, input) => rename(db, person, input.name),
+  'new-key': changeKey,
   leave,
   claim,
   page: savePage,
   decide,
   dismiss,
+  invite,
+  'take-back': takeBack,
   judge,
   'close-message': (db, person, input) => closeMessage(db, person, input.id),
 };

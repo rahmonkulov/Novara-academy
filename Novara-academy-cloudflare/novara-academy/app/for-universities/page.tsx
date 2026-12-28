@@ -17,7 +17,8 @@ export const metadata: Metadata = {
 const QUESTIONS: [string, string][] = [
   ['What does it cost?', 'Nothing. The page, the posts and the answers are free.'],
   ['Who is behind it?', `${BRAND.name} is made by a student in Tashkent who is applying to universities himself. It started because the facts about studying abroad are spread over hundreds of sites.`],
-  ['Can several of us use it?', 'Yes. Everyone signs in with their own account. When the first of you has the page, there is a link for colleagues on it.'],
+  ['We cannot use Google where we work.', 'You do not have to. Write to us from your office address, and we send you a personal link. It turns your light on without a Google account.'],
+  ['Can several of us use it?', 'Yes. The first of you makes a link for each colleague on your admin page.'],
   ['Someone wrote something bad about us. What now?', 'Answer it: your answer stands first. If it breaks the rules, report it and we take it away. We do not take away honest criticism.'],
   ['A number on our page is wrong.', 'The numbers come from official sources, and each page names them. Write to us with a link to the right number.'],
 ];
@@ -58,6 +59,7 @@ export default async function ForUniversities({searchParams}: {searchParams: Pro
               <li><strong>We check that the address is yours.</strong> We write to it, and you reply with a code from this page.</li>
               <li><strong>Your light goes on.</strong> A person reads every request. No machine decides.</li>
             </ol>
+            <p>You got a personal link from us by email? Then we know your office already. Open the link, and none of this is needed.</p>
           </div>
         </section>
 

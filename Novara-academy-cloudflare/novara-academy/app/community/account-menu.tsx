@@ -75,7 +75,7 @@ export function AccountMenu({onOpen}: {onOpen?: () => void}) {
           <SoftLink href={personHref(name)} onClick={close}>My page</SoftLink>
           <SoftLink href="/community?tab=mine" onClick={close}>My communities</SoftLink>
           {me.offices.map(office => <SoftLink key={office.place} className="am-office" href={`/manage/${office.place}`} onClick={close}><i aria-hidden="true" />{office.name}</SoftLink>)}
-          {me.admin && <SoftLink href="/admin" onClick={close}>Requests and reports{me.waiting > 0 && <b className="sh-count">{me.waiting}</b>}</SoftLink>}
+          {me.admin && <SoftLink href="/admin" onClick={close}>Manage Novara{me.waiting > 0 && <b className="sh-count">{me.waiting}</b>}</SoftLink>}
           <SoftLink href="/account#name" onClick={close}>Name and account</SoftLink>
           <button type="button" onClick={() => { close(); void signOut(); }}>Sign out</button>
         </div>

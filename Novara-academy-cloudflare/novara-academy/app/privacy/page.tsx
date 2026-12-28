@@ -29,6 +29,7 @@ export default function PrivacyPage() {
 
         <h2>If you work at a university</h2>
         <p>When you ask for the page of your university, we keep your name, what you do there and your work email, to check the request. Only we see them. Students see the name of the university and what you do there.</p>
+        <p>If we invited you, we keep the address of the office that we wrote to and the day. With a personal link you need no Google account. You get a key, and we keep a code made from it, not the key itself.</p>
 
         <h2>If you write to us</h2>
         <p>We keep your message, and your email if you give one, until we have answered it.</p>

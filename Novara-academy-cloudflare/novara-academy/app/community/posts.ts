@@ -1,7 +1,7 @@
 // Posts, answers, votes and reports. Server only.
 import {Refusal, now, randomCode, within} from './db';
 import {shortOf} from './first';
-import {forget, newsFor, type Person} from './people';
+import {forget, lightsFor, newsFor, type Person} from './people';
 import {placeOf, speaksFor, type Place} from './places';
 import {
   FOLDED_AT, LIMITS, NEW_FOR, OFFICIAL_KINDS, PER_DAY, PER_PAGE, REPORTS_TO_HIDE, cleanLine, cleanLink, cleanText, hasLink, hotOf, isKind, isTopic, parseDay, placeKey, shown, usualSort,
@@ -116,8 +116,9 @@ export async function readPost(db: D1Database, id: string, reader: Person | null
   };
 }
 
-// What a person is told about, newest first: answers to what they wrote, and news from universities they joined.
-export type Note = {kind: 'answer' | 'news'; id: string; post: string; title: string; text: string; created: number; author: string; official: number; place: string; fresh: number};
+// What a person is told about, newest first: answers to what they wrote, news from universities they joined, and which
+// of these turned on their light.
+export type Note = {kind: 'answer' | 'news' | 'light'; id: string; post: string; title: string; text: string; created: number; author: string; official: number; place: string; fresh: number};
 export async function readNotes(db: D1Database, person: Person): Promise<Note[]> {
   const {results} = await db.prepare(`
     SELECT 'answer' AS kind, a.id, a.post, p.title, substr(a.body, 1, 240) AS text, a.created, coalesce(w.name, '') AS author, a.official, p.place AS key, coalesce(l.name, '') AS name, a.created > ?2 AS fresh
@@ -126,7 +127,10 @@ export async function readNotes(db: D1Database, person: Person): Promise<Note[]>
     UNION ALL
     SELECT 'news', p.id, p.id, p.title, substr(p.body, 1, 240), p.created, '', 1, l.id, l.name, p.created > ?2
     FROM posts p JOIN places l ON l.id = p.place WHERE ${newsFor('?1')}
-    ORDER BY created DESC LIMIT 40`).bind(person.id, person.seen).all<Omit<Note, 'place'> & Named>();
+    UNION ALL
+    SELECT 'light', l.id, l.id, '', '', o.since, '', 1, l.id, l.name, o.since > ?2
+    FROM (${lightsFor('?1', '?3')}) o JOIN places l ON l.id = o.place
+    ORDER BY created DESC LIMIT 40`).bind(person.id, person.seen, person.admin ? 1 : 0).all<Omit<Note, 'place'> & Named>();
   return results.map(({key, name, ...row}) => ({...row, place: shortOf({key, name})}));
 }
 type Named = {key: string; name: string};

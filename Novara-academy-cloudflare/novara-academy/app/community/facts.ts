@@ -5,7 +5,7 @@ import {daysUntil, inDays, monthDay} from '../deadlines';
 
 export type Facts = {checked: string; intake: string; rows: [label: string, value: string, note?: string][]};
 
-const MONEY = /(?:HK\$|US\$|CNY |RMB |KRW )[\d,]+/;
+const MONEY = /(?:HK\$|US\$|CNY |RMB |KRW )[\d,]*\d/;
 
 export function factsOf(key: string, today: string): Facts | null {
   const info = ADMISSIONS[key];

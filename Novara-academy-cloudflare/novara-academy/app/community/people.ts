@@ -47,13 +47,60 @@ export async function enter(db: D1Database, user: GoogleUser, wanted: unknown): 
     if (!person) throw new Refusal('Someone else has this name. Add a letter or a number.', 409);
   }
   if (person.banned) throw new Refusal('This account is closed because it broke the rules.', 403);
-  const token = randomCode(40);
+  const session = await sessionFor(db, person.id, mail);
   await db.batch([
-    db.prepare('INSERT INTO sessions (token, person, mail, expires) VALUES (?, ?, ?, ?)').bind(await digest(token), person.id, mail, at + DAYS * 86400),
+    session.start,
     db.prepare('UPDATE people SET admin = ? WHERE id = ?').bind(mail === OWNER ? 1 : 0, person.id),
     ...['sessions', 'uses'].map(table => db.prepare(`DELETE FROM ${table} WHERE expires < ?`).bind(at)),
   ]);
-  return {cookie: cookie(token, DAYS * 86400)};
+  return {cookie: session.cookie};
+}
+
+// A new session: the statement that starts it, and the cookie for the browser.
+export async function sessionFor(db: D1Database, person: string, mail: string): Promise<{start: D1PreparedStatement; cookie: string}> {
+  const token = randomCode(40);
+  return {
+    start: db.prepare('INSERT INTO sessions (token, person, mail, expires) VALUES (?, ?, ?, ?)').bind(await digest(token), person, mail, now() + DAYS * 86400),
+    cookie: cookie(token, DAYS * 86400),
+  };
+}
+
+// --- Without Google --------------------------------------------------------------------------------------------
+
+// People who came with a personal link (invites.ts) sign in with a key. A code made from it stands in the place of the
+// Google account.
+const ofKey = async (key: string) => `key:${await digest(`key:${key.toLowerCase().replace(/[^a-z0-9]/g, '')}`)}`;
+export async function makeKey(): Promise<{key: string; credential: string}> {
+  const key = Array.from({length: 4}, () => randomCode(4)).join('-');
+  return {key, credential: await ofKey(key)};
+}
+
+// A new key in the place of the old one, which stops working.
+export async function changeKey(db: D1Database, person: Person): Promise<{key: string}> {
+  const {key, credential} = await makeKey();
+  const changed = await db.prepare("UPDATE people SET google = ? WHERE id = ? AND google LIKE 'key:%' RETURNING id").bind(credential, person.id).first();
+  if (!changed) throw new Refusal('You sign in with Google, so you need no key.');
+  return {key};
+}
+
+export async function enterWithKey(db: D1Database, key: unknown): Promise<{cookie: string}> {
+  const row = typeof key === 'string' && key.length < 80 ? await db.prepare('SELECT id, banned FROM people WHERE google = ?').bind(await ofKey(key)).first<{id: string; banned: number}>() : null;
+  if (!row) throw new Refusal('We do not know this key. Please check it letter by letter.', 401);
+  if (row.banned) throw new Refusal('This account is closed because it broke the rules.', 403);
+  const session = await sessionFor(db, row.id, '');
+  await session.start.run();
+  return {cookie: session.cookie};
+}
+
+// The name someone wants, with a number when another person has it.
+export async function freeName(db: D1Database, wanted: unknown): Promise<string> {
+  const name = cleanLine(wanted);
+  const problem = nameProblem(name);
+  if (problem) throw new Refusal(problem);
+  for (const candidate of [name, ...Array.from({length: 5}, () => `${[...name].slice(0, 20).join('').trim()} ${10 + (crypto.getRandomValues(new Uint8Array(1))[0] % 90)}`)]) {
+    if (!(await db.prepare('SELECT 1 AS x FROM people WHERE name_key = ?').bind(nameKey(candidate)).first())) return candidate;
+  }
+  throw new Refusal('Someone else has this name. Add a letter or a number.', 409);
 }
 
 async function takeName(db: D1Database, name: string, take: (key: string) => Promise<void>, own = '') {
@@ -121,24 +168,31 @@ export async function readProfile(db: D1Database, name: string): Promise<Profile
 // Posts of universities that a person joined, but did not write themselves.
 export const newsFor = (person: string): string => `p.official = 1 AND p.status = 'ok' AND p.author <> ${person} AND p.place IN (SELECT place FROM stars WHERE person = ${person})`;
 
+// Universities that turned on their light, for the people who joined them and for the owner of the site.
+export const lightsFor = (person: string, admin: string): string => `SELECT o.place, min(o.since) AS since FROM officials o
+  WHERE o.person <> ${person} AND (${admin} = 1 OR o.place IN (SELECT place FROM stars WHERE person = ${person})) GROUP BY o.place`;
+
 export type Office = {place: string; name: string; sign: string; website: string; job: string};
 export type Claim = {id: string; place: string; name: string; status: string; code: string; email: string; byGoogle: number};
-export type Me = {name: string; admin: boolean; created: number; points: number; offices: Office[]; pages: string[]; unread: number; claims: Claim[]; waiting: number};
+export type Me = {name: string; admin: boolean; keyed: boolean; created: number; points: number; offices: Office[]; pages: string[]; unread: number; claims: Claim[]; waiting: number};
 
 export async function meOf(db: D1Database, person: Person): Promise<Me> {
-  const [offices, pages, unread, claims, waiting, points] = await db.batch([
+  const [offices, pages, unread, claims, waiting, points, keyed] = await db.batch([
     db.prepare('SELECT o.place, l.name, l.sign, l.website, o.job FROM officials o JOIN places l ON l.id = o.place WHERE o.person = ? ORDER BY l.name').bind(person.id),
     db.prepare('SELECT page FROM stars WHERE person = ? ORDER BY added DESC').bind(person.id),
-    db.prepare(`SELECT (SELECT count(*) FROM answers WHERE reader = ?1 AND created > ?2 AND status = 'ok') + (SELECT count(*) FROM posts p WHERE ${newsFor('?1')} AND p.created > ?2) AS n`).bind(person.id, person.seen),
+    db.prepare(`SELECT (SELECT count(*) FROM answers WHERE reader = ?1 AND created > ?2 AND status = 'ok') + (SELECT count(*) FROM posts p WHERE ${newsFor('?1')} AND p.created > ?2)
+      + (SELECT count(*) FROM (${lightsFor('?1', '?3')}) WHERE since > ?2) AS n`).bind(person.id, person.seen, person.admin ? 1 : 0),
     db.prepare("SELECT c.id, c.place, l.name, c.status, c.code, c.email, c.by_google AS byGoogle FROM claims c JOIN places l ON l.id = c.place WHERE c.person = ? AND c.status <> 'yes' ORDER BY c.created DESC LIMIT 5").bind(person.id),
     // Work that waits for the owner: requests of universities, posts that were reported, letters
     db.prepare(`SELECT CASE WHEN ?1 THEN (SELECT count(*) FROM claims WHERE status = 'waiting') + (SELECT count(DISTINCT item) FROM reports) + (SELECT count(*) FROM messages) ELSE 0 END AS n`).bind(person.admin ? 1 : 0),
     db.prepare(`SELECT ${POINTS('?1')} AS n`).bind(person.id),
+    db.prepare("SELECT google LIKE 'key:%' AS n FROM people WHERE id = ?").bind(person.id),
   ]);
   const count = (answer: D1Result) => (answer.results[0] as {n: number}).n;
   return {
     name: person.name,
     admin: person.admin,
+    keyed: count(keyed) === 1,
     created: person.created,
     points: shown(count(points)),
     offices: offices.results as Office[],
@@ -176,7 +230,7 @@ export async function leave(db: D1Database, person: Person): Promise<void> {
       "UPDATE posts SET author = '' WHERE author = ?1",
       "UPDATE answers SET author = '' WHERE author = ?1",
       "UPDATE answers SET reader = '' WHERE reader = ?1",
-      ...['votes', 'stars', 'reports', 'claims', 'officials', 'sessions'].map(table => `DELETE FROM ${table} WHERE person = ?1`),
+      ...['votes', 'stars', 'reports', 'claims', 'officials', 'invites', 'sessions'].map(table => `DELETE FROM ${table} WHERE person = ?1`),
       'DELETE FROM people WHERE id = ?1',
     ].map(statement => db.prepare(statement).bind(person.id)),
     db.prepare("DELETE FROM posts WHERE status = 'gone' AND answers = 0 AND author = ''"),

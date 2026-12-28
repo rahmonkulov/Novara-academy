@@ -13,9 +13,9 @@ import {SoftLink} from '../soft-link';
 // The first screen for universities. Choosing a university turns on the light in the picture on the right, and the
 // request for its page is written in the same place.
 
-function Preview({place}: {place: Place | null}) {
+export function Preview({place, on = Boolean(place)}: {place: Place | null; on?: boolean}) {
   return (
-    <figure className="fu-view" data-on={place ? true : undefined}>
+    <figure className="fu-view" data-on={on || undefined}>
       <div className="fu-ask">
         <span className="vote" aria-hidden="true"><span><ArrowBigUp size={21} strokeWidth={1.8} /></span><span>24</span><span><ArrowBigDown size={21} strokeWidth={1.8} /></span></span>
         <div><strong>What do you look for in a personal statement?</strong><span>A student asks</span></div>
@@ -56,6 +56,7 @@ function Request({place}: {place: Place}) {
       <div className="fu-next">
         <button type="button" className="sh-cta" onClick={() => askToSignIn('Sign in to claim the page')}>Claim this page <ArrowRight size={17} /></button>
         <SoftLink href={communityHref(place.key)}>See your community as it is now</SoftLink>
+        <p>You sign in with Google. No Google account? <SoftLink href="/contact">Write to us</SoftLink> from your office, and we send you a personal link.</p>
       </div>
     );
   }
