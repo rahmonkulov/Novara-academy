@@ -1,11 +1,12 @@
 // University Explorer helpers: every university worldwide. Pure functions only, shared by the API route,
-// the pages and the tests. Data source: OpenAlex (openalex.org), open data under CC0, and the order of the
-// QS World University Rankings (qs.ts). Citations and papers measure research strength, not teaching.
+// the pages and the tests. Data source: OpenAlex (openalex.org), open data under CC0, and the orders of two rankings
+// (qs.ts, leiden.ts). Citations and papers measure research strength, not teaching.
 import {safeUrl} from './colleges-lib';
+import {FIELDS, type Field, type LeidenPlace, type LeidenRanks} from './leiden-fields';
 
 export const OPENALEX_URL = 'https://api.openalex.org/institutions';
 // Bump when filters or the response shape change, so cached answers from older versions are not reused.
-export const WORLD_DATA_VERSION = 4;
+export const WORLD_DATA_VERSION = 6;
 export const WORLD_PER_PAGE = 24;
 export const WORLD_MAX_PAGE = 199;
 export const MAX_SAVED_UNIVERSITIES = 60;
@@ -24,7 +25,9 @@ export const REGIONS: Record<string, WorldOption> = {
 };
 
 export const WORLD_SORTS: Record<string, WorldOption> = {
-  qs: {label: 'QS World Ranking', value: ''}, // OpenAlex does not have it: world-qs.ts puts these lists together
+  // OpenAlex does not have the first two: world-order.ts puts these lists together.
+  qs: {label: 'QS World Ranking', value: ''},
+  leiden: {label: 'Leiden Ranking, by field', value: ''},
   impact: {label: 'Top research first', value: 'cited_by_count:desc'},
   output: {label: 'Most research papers', value: 'works_count:desc'},
   name: {label: 'Name (A–Z)', value: 'display_name:asc'},
@@ -37,10 +40,11 @@ export const US_COUNTRY = 'US';
 const LIST_SELECT = 'id,ror,display_name,display_name_acronyms,geo,homepage_url,works_count,cited_by_count';
 const DETAIL_SELECT = 'id,ror,display_name,display_name_alternatives,display_name_acronyms,geo,homepage_url,ids,works_count,cited_by_count,summary_stats,topics,associated_institutions';
 
-export type WorldQuery = {q: string; country: string; region: string; sort: string; page: number; list: string; ids: string[]};
-export const EMPTY_WORLD_QUERY: WorldQuery = {q: '', country: '', region: '', sort: WORLD_DEFAULT_SORT, page: 0, list: '', ids: []};
+// `field` is for the Leiden Ranking only: one of its five fields, or all of them.
+export type WorldQuery = {q: string; country: string; region: string; sort: string; field: Field; page: number; list: string; ids: string[]};
+export const EMPTY_WORLD_QUERY: WorldQuery = {q: '', country: '', region: '', sort: WORLD_DEFAULT_SORT, field: 'all', page: 0, list: '', ids: []};
 
-const known = (value: string | null, options: Record<string, WorldOption>): string =>
+const known = (value: string | null, options: object): string =>
   value && Object.prototype.hasOwnProperty.call(options, value) ? value : '';
 
 // University names come in every script, so only characters that could break a request are removed.
@@ -61,11 +65,13 @@ export function parseWorldQuery(params: URLSearchParams): WorldQuery {
   const country = (params.get('country') || '').toUpperCase();
   const page = Number.parseInt(params.get('page') || '0', 10);
   const oneCountry = /^[A-Z]{2}$/.test(country);
+  const sort = known(params.get('sort'), WORLD_SORTS) || WORLD_DEFAULT_SORT;
   return {
     q: cleanWorldSearch(params.get('q')),
     country: oneCountry ? country : '',
     region: oneCountry ? '' : known(params.get('region'), REGIONS), // a country is already in one region: never ask for Uzbekistan in Europe
-    sort: known(params.get('sort'), WORLD_SORTS) || WORLD_DEFAULT_SORT,
+    sort,
+    field: ((sort === 'leiden' && known(params.get('field'), FIELDS)) || 'all') as Field,
     page: Number.isFinite(page) ? Math.min(Math.max(page, 0), WORLD_MAX_PAGE) : 0,
     list: params.get('list') === 'saved' ? 'saved' : '',
     ids: parseWorldIds(params.get('ids')),
@@ -78,6 +84,7 @@ export function worldQueryToSearch(query: WorldQuery): string {
   if (query.country) params.set('country', query.country);
   if (query.region) params.set('region', query.region);
   if (query.sort && query.sort !== WORLD_DEFAULT_SORT) params.set('sort', query.sort);
+  if (query.sort === 'leiden' && query.field !== 'all') params.set('field', query.field);
   if (query.page) params.set('page', String(query.page));
   if (query.list) params.set('list', query.list);
   return params.toString();
@@ -148,6 +155,7 @@ export type WorldUniversity = {
   works: number | null;
   citations: number | null;
   qs?: string | null; // its place in the QS ranking, added by the route
+  leiden?: LeidenPlace | null; // in a list in the order of the Leiden Ranking: its place in the chosen field
 };
 
 export type WorldDetail = WorldUniversity & {
@@ -156,10 +164,21 @@ export type WorldDetail = WorldUniversity & {
   hIndex: number | null;
   topics: string[];
   related: {id: string; name: string; relationship: string}[];
+  fields?: LeidenRanks | null; // its places in the Leiden Ranking, added by the route
 };
 
 export type WorldRanks = {country: number | null; world: number | null};
 export type Country = {code: string; name: string; count: number};
+
+// Universities that have a new address since OpenAlex wrote down the old one (checked on December 28, 2026).
+const MOVED: Record<string, string> = {
+  'ferpi.uz': 'https://fstu.uz/', // Ferghana Polytechnical Institute → Fergana State Technical University
+  'tma.uz': 'https://tashmeduni.uz/', // Tashkent Medical Academy → Tashkent State Medical University
+};
+function websiteOf(value: unknown): string | null {
+  const url = safeUrl(value);
+  return url && (MOVED[new URL(url).hostname.replace(/^www\./, '')] ?? url);
+}
 
 export function toWorldUniversity(row: Row): WorldUniversity {
   const geo = obj(row.geo);
@@ -171,7 +190,7 @@ export function toWorldUniversity(row: Row): WorldUniversity {
     city: text(geo.city),
     country: text(geo.country),
     countryCode: text(geo.country_code),
-    website: safeUrl(row.homepage_url),
+    website: websiteOf(row.homepage_url),
     works: num(row.works_count),
     citations: num(row.cited_by_count),
   };

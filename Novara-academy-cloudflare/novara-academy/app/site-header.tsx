@@ -14,6 +14,7 @@ const US_NOTES: Record<(typeof US_LISTS)[number]['key'], string> = {
   all: 'Admission rates, SAT scores and real prices',
   top: 'The colleges that admit fewer than 1 in 10',
   ivy: 'The eight colleges, next to each other',
+  arts: 'Small teaching colleges, with a ranking of their own',
   cds: 'What 116 colleges say in their own files',
 };
 

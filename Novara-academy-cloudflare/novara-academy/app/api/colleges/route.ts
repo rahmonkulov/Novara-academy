@@ -3,12 +3,14 @@ import {
   DATA_VERSION, DEFAULT_SORT, MOST, PER_PAGE, buildAmongUrl, buildDetailUrl, buildListUrl, buildStandingUrl, parseId, parseIds, parseListQuery,
   toCollege, toDetail, toStandingRow, type College, type ListQuery,
 } from '../../colleges-lib';
+import {leidenRanksOfCollege} from '../../leiden';
+import {artsPlace, inArtsOrder} from '../../liberal-arts';
 import {QS_LINES, qsOrderOfCollege, qsRankOfCollege} from '../../qs';
 import {standingOf, type StandingRow} from '../../us-standing';
 import {UpstreamError, cached, fail, fetchJson, respond, upstreamFailure} from '../../server-cache';
 
-// GET /api/colleges?q=&state=&sel=&size=&control=&sort=&page=&ids=  → a page of US colleges
-// GET /api/colleges?id=166027                                         → one college
+// GET /api/colleges?q=&state=&sel=&size=&control=&sort=&page=&ids=&list=arts  → a page of US colleges
+// GET /api/colleges?id=166027                                         → one college with its ranks
 // GET /api/colleges?standing=166027,130794                            → their places among all US colleges
 // Data comes from the U.S. Department of Education College Scorecard. Set the runtime Secret
 // SCORECARD_API_KEY (free from api.data.gov); DEMO_KEY is only good for a few test requests.
@@ -20,7 +22,7 @@ const rowsOf = (data: ScorecardResponse): Record<string, unknown>[] =>
   Array.isArray(data.results) ? (data.results as Record<string, unknown>[]) : [];
 
 const totalOf = (data: ScorecardResponse): number => (Number.isFinite(Number(data.metadata?.total)) ? Number(data.metadata?.total) : 0);
-const withRank = <T extends {id: number}>(college: T) => ({...college, qs: qsRankOfCollege(college.id)});
+const withRank = <T extends {id: number}>(college: T) => ({...college, qs: qsRankOfCollege(college.id), arts: artsPlace(college.id)});
 // Those with a QS rank first, the rest as they came.
 const inQsOrder = (colleges: College[]) => [...colleges].sort((a, b) => {
   const [first, second] = [qsOrderOfCollege(a.id), qsOrderOfCollege(b.id)];
@@ -36,6 +38,14 @@ async function qsList(query: ListQuery, apiKey: string): Promise<College[]> {
     : Array.from({length: Math.ceil(QS_COLLEGES.length / MOST)}, (_, i) => buildAmongUrl(QS_COLLEGES.slice(i * MOST, (i + 1) * MOST), query, 0, apiKey));
   const answers = await Promise.all(urls.map(url => fetchJson<ScorecardResponse>(url)));
   return inQsOrder(answers.flatMap(rowsOf).map(toCollege));
+}
+
+// The liberal arts colleges, fewer than 200, that the filters leave, in our own order.
+async function artsList(query: ListQuery, apiKey: string): Promise<College[]> {
+  const page = (n: number) => fetchJson<ScorecardResponse>(buildListUrl({...query, sort: DEFAULT_SORT, page: n}, apiKey, MOST));
+  const first = await page(0);
+  const rest = await Promise.all(Array.from({length: Math.ceil(totalOf(first) / MOST) - 1}, (_, i) => page(i + 1)));
+  return inArtsOrder([first, ...rest].flatMap(rowsOf).map(toCollege));
 }
 
 // The numbers of about 1,400 colleges, 100 at a time. They change once or twice a year.
@@ -64,14 +74,15 @@ export async function GET(req: Request) {
       const body = await cached(`v${DATA_VERSION}:detail:${id}`, async () => {
         const [row] = rowsOf(await fetchJson<ScorecardResponse>(buildDetailUrl(id, apiKey)));
         if (!row) throw new UpstreamError(404);
-        return JSON.stringify({college: withRank(toDetail(row))});
+        return JSON.stringify({college: {...withRank(toDetail(row)), fields: leidenRanksOfCollege(id)}});
       });
       return respond(body);
     }
     const query = parseListQuery(params);
-    if (query.sort === 'qs') {
+    if (query.sort === 'qs' || query.sort === 'arts') {
       // One answer has all pages of this list, so the next page is there at once.
-      const all = JSON.parse(await cached(`v${DATA_VERSION}:qs:${JSON.stringify({...query, page: 0})}`, async () => JSON.stringify((await qsList(query, apiKey)).map(withRank)))) as College[];
+      const whole = query.sort === 'qs' ? qsList : artsList;
+      const all = JSON.parse(await cached(`v${DATA_VERSION}:${query.sort}:${JSON.stringify({...query, page: 0})}`, async () => JSON.stringify((await whole(query, apiKey)).map(withRank)))) as College[];
       const start = query.page * PER_PAGE;
       return respond(JSON.stringify({total: all.length, page: query.page, perPage: PER_PAGE, results: all.slice(start, start + PER_PAGE)}));
     }

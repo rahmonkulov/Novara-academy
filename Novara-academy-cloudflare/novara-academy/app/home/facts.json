@@ -7,4 +7,5 @@
 {"id":182670,"name":"Dartmouth College","aid":87562,"price":92445,"share":75,"students":483},
 {"id":234207,"name":"Washington and Lee University","aid":90617,"price":95435,"share":96,"students":160},
 {"id":168342,"name":"Williams College","aid":94807,"price":95960,"share":64,"students":123},
-{"id":190099,"name":"Colgate University","aid":86649,"price":92092,"share":54,"students":119}]}
+{"id":190099,"name":"Colgate University","aid":86649,"price":92092,"share":54,"students":119}],
+"generous":{"arts":[31,45],"others":[16,57]}}

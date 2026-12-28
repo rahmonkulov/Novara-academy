@@ -5,8 +5,9 @@ import {ArrowLeft, ArrowRight, Info, Search} from 'lucide-react';
 import {UniversityCard} from '../explorer-cards';
 import {EVERYWHERE, SAVED, placeHref, placeName, placeOf} from '../explorer-lib';
 import {ExplorerControls, ExplorerShell, useAddress, useCountries, useTypedSearch} from '../explorer-shell';
+import {FIELDS, LEIDEN, type Field} from '../leiden-fields';
 import {loadJson} from '../load-json';
-import {QS, QsCredit} from '../qs-credit';
+import {LeidenCredit, QS, QsCredit} from '../qs-credit';
 import {SavedList} from '../saved-list';
 import {SoftLink} from '../soft-link';
 import {FilterSelect, useProfileSummary, useSaved, type SelectOption} from '../site-chrome';
@@ -18,14 +19,17 @@ import {
 type ListResponse = {total: number; page: number; perPage: number; results: WorldUniversity[]; ranked?: number; found?: number};
 
 const SORT_OPTIONS: SelectOption[] = Object.entries(WORLD_SORTS).map(([value, option]) => ({value, label: option.label}));
+const FIELD_OPTIONS: SelectOption[] = Object.entries(FIELDS).map(([value, field]) => ({value, label: field.label}));
 const count = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'university' : 'universities'}`;
 // What the list has and in which order. `data` belongs to the query before while a new one loads.
 function describe(data: ListResponse, query: WorldQuery, where: string): string {
-  if (query.sort !== 'qs') return `${data.total > 9999 ? `${formatCompact(data.total)} universities` : count(data.total)}${query.sort === 'impact' && !query.q ? `, ranked by research citations in ${where}` : ''}`;
   const {ranked = 0, found = data.total, total} = data;
-  if (query.q) return `${found > total ? `The ${total} most cited of ${count(found)}` : count(total)}${ranked ? ', first those that QS ranks' : ''}`;
-  if (!query.country) return `${count(total)}, in the order of the ${QS.name}`;
-  return ranked ? `${count(total)}. QS ranks ${ranked === total ? 'all of them' : ranked}${ranked < total ? '; the others follow by research' : ''}` : `${count(total)}. QS ranks none of them, so the most cited come first`;
+  if (query.sort !== 'qs' && query.sort !== 'leiden') return `${total > 9999 ? `${formatCompact(total)} universities` : count(total)}${query.sort === 'impact' && !query.q ? `, ranked by research citations in ${where}` : ''}`;
+  const [who, ranking] = query.sort === 'qs' ? ['QS', QS.name] : ['Leiden', LEIDEN.short];
+  const field = query.sort === 'leiden' && query.field !== 'all' ? ` for ${FIELDS[query.field].label.toLowerCase()}` : '';
+  if (query.q) return `${found > total ? `The ${total} most cited of ${count(found)}` : count(total)}${ranked ? `, first those that ${who} ranks${field}` : ''}`;
+  if (!query.country) return `${count(total)}, in the order of the ${ranking}${field}`;
+  return ranked ? `${count(total)}. ${who} ranks ${ranked === total ? 'all of them' : ranked}${field}${ranked < total ? '; the others follow by research' : ''}` : `${count(total)}. ${who} ranks none of them${field}, so the most cited come first`;
 }
 const readQuery = (params: URLSearchParams): WorldQuery => ({...parseWorldQuery(params), ids: []});
 
@@ -74,7 +78,7 @@ export default function UniversityExplorer() {
     if (key === US_COUNTRY) return false;
     if (!keepSearch) setSearchText('');
     const chosen = key === SAVED ? {list: SAVED} : key === EVERYWHERE ? {} : key in REGIONS ? {region: key} : {country: key};
-    setQuery({...EMPTY_WORLD_QUERY, sort: query.sort, q: keepSearch ? query.q : '', ...chosen});
+    setQuery({...EMPTY_WORLD_QUERY, sort: query.sort, field: query.field, q: keepSearch ? query.q : '', ...chosen});
     return true;
   };
   const goToPage = (page: number) => {
@@ -83,13 +87,14 @@ export default function UniversityExplorer() {
   };
   const where = placeName(place, countries);
   const showRanks = query.sort === 'impact' && !query.q;
+  const byLeiden = query.sort === 'leiden';
   const totalPages = data ? Math.min(Math.max(1, Math.ceil(data.total / WORLD_PER_PAGE)), WORLD_MAX_PAGE + 1) : 1;
 
   return (
     <ExplorerShell
       what={savedView ? 'My list' : 'Every university'}
       where={where}
-      lead={savedView ? 'Everything you marked with a star, from any country. It stays on this device.' : 'Search more than 30,000 universities in 200 countries, in the order of the QS World Ranking or by research. Save the ones you like to your list.'}
+      lead={savedView ? 'Everything you marked with a star, from any country. It stays on this device.' : 'Search more than 30,000 universities in 200 countries. Put them in order by QS, by the Leiden Ranking in your field or by research, and save the ones you like.'}
       place={place}
       savedCount={saved.colleges.length + saved.universities.length}
       onPlace={goTo}
@@ -117,8 +122,12 @@ export default function UniversityExplorer() {
               {loading ? 'Loading universities…' : error || !data ? '' : describe(data, query, place === EVERYWHERE ? 'the world' : where)}
               {!loading && data && query.sort === 'qs' && !query.q && !query.country && <button type="button" className="inline-link cx-reset" onClick={() => setQuery({...query, sort: 'impact', page: 0})}>Show all, by research</button>}
             </p>
-            <FilterSelect label="Sort" value={query.sort} onChange={sort => setQuery({...query, sort: sort || WORLD_DEFAULT_SORT, page: 0})} options={SORT_OPTIONS} compact />
+            <div className="cx-order">
+              {byLeiden && <FilterSelect label="Field" value={query.field} onChange={field => setQuery({...query, field: field as Field, page: 0})} options={FIELD_OPTIONS} compact />}
+              <FilterSelect label="Sort" value={query.sort} onChange={sort => setQuery({...query, sort: sort || WORLD_DEFAULT_SORT, page: 0})} options={SORT_OPTIONS} compact />
+            </div>
           </div>
+          {byLeiden && <p className="cx-order-note">The order shows how many papers of a university are among the 10% most cited in the world. The average is 10%. A place needs at least {FIELDS[query.field].least.toLocaleString('en-US')} papers from 2021 to 2024.</p>}
 
           {error ? (
             <div className="form-error" role="alert">{error} <button type="button" className="inline-link" onClick={() => setAttempt(n => n + 1)}>Try again</button></div>
@@ -133,6 +142,7 @@ export default function UniversityExplorer() {
                   key={university.id}
                   university={university}
                   rank={showRanks ? data.page * WORLD_PER_PAGE + index + 1 : null}
+                  byLeiden={byLeiden}
                   saved={saved.universities.includes(university.id)}
                   onToggle={() => toggleUniversity(university.id)}
                 />
@@ -150,7 +160,7 @@ export default function UniversityExplorer() {
 
           <div className="prototype-note cx-source">
             <Info size={18} />
-            <p><QsCredit /> Universities, citations and papers: <strong>OpenAlex</strong>, an open database of research institutions (CC0). Both orders look mostly at research and reputation, not at teaching or how hard it is to get in. <SoftLink className="inline-link" href="/rankings">What each ranking measures</SoftLink>. Admissions, tuition and scholarships are added university by university from official sources.</p>
+            <p><QsCredit /> <LeidenCredit /> Universities, citations and papers: <strong>OpenAlex</strong>, an open database of research institutions (CC0). All these orders look mostly at research and reputation, not at teaching or how hard it is to get in. <SoftLink className="inline-link" href="/rankings">What each ranking measures</SoftLink>. Admissions, tuition and scholarships are added university by university from official sources.</p>
           </div>
         </>
       )}

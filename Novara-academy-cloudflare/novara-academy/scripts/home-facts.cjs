@@ -1,6 +1,6 @@
 // The facts on the home page that come from the Common Data Sets. After new files in app/cds-data run
 //   node scripts/home-facts.cjs
-// It writes app/home/facts.json, so the home page does not read the whole database to show five numbers.
+// It writes app/home/facts.json, so the home page and /rankings do not read the whole database to show a few numbers.
 // tests/home.test.cjs fails when the file is out of date.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,6 +26,13 @@ function homeFacts() {
     .map(({id, name, value}) => ({id, name, aid: Math.round(value['H.605']), price: Math.round(value['X.cost_intl']), share: Math.round(value['X.intl_aided_share']), students: value['H.604']}))
     .sort((a, b) => b.students - a.students);
 
+  // How many colleges give aid to more than half of their international students: liberal arts colleges, and all others.
+  const arts = new Set(JSON.parse(fs.readFileSync(path.join(app, 'rankings-data', 'liberal-arts.json'), 'utf8')).colleges.map(([id]) => id));
+  const generous = inArts => {
+    const shares = all.filter(({id, value}) => arts.has(id) === inArts && value['X.intl_aided_share'] != null).map(({value}) => value['X.intl_aided_share']);
+    return [shares.filter(share => share > 50).length, shares.length];
+  };
+
   return {
     colleges: manifest.colleges,
     answers: manifest.answers,
@@ -33,12 +40,13 @@ function homeFacts() {
     lower: rates.filter(item => item.international < item.all).length,
     gap,
     payers,
+    generous: {arts: generous(true), others: generous(false)},
   };
 }
 
 module.exports = {homeFacts};
 if (require.main === module) {
   const facts = homeFacts();
-  fs.writeFileSync(path.join(app, 'home', 'facts.json'), JSON.stringify(facts).replace(/,"(answers|rates|lower|gap|payers)"/g, ',\n"$1"').replace(/\},\{/g, '},\n{') + '\n');
+  fs.writeFileSync(path.join(app, 'home', 'facts.json'), JSON.stringify(facts).replace(/,"(answers|rates|lower|gap|payers|generous)"/g, ',\n"$1"').replace(/\},\{/g, '},\n{') + '\n');
   console.log(`${facts.rates.length} colleges with both rates, ${facts.lower} lower for international students, ${facts.payers.length} that pay`);
 }

@@ -3,8 +3,10 @@ import {useEffect, useRef, useState} from 'react';
 import {ArrowLeft, BookOpen, ExternalLink, GraduationCap, Info, MessageCircle, ShieldCheck, Sparkles, Target} from 'lucide-react';
 import {BRAND} from '../../brand';
 import {ProfileNote, SaveButton, useProfileSummary, useSaved, type Saved} from '../../site-chrome';
+import {signOf} from '../../initials';
 import {SiteFooter} from '../../site-footer';
 import {SiteHeader} from '../../site-header';
+import {SiteIcon} from '../../site-icon';
 import {loadJson} from '../../load-json';
 import {parseIelts} from '../../profile-store';
 import {parseSat} from '../../colleges-lib';
@@ -13,7 +15,7 @@ import type {ResearchState} from '../../admissions-ai';
 import {scholarshipsFor} from '../../government-scholarships';
 import {campusGroupFor, type CampusGroup} from '../../campuses';
 import {UniversityRanks} from '../../how-it-ranks';
-import {QsCredit} from '../../qs-credit';
+import {LeidenCredit, QsBadge, QsCredit} from '../../qs-credit';
 import {GovernmentScholarshipCards} from '../../scholarship-cards';
 import {UniversitySeason} from '../../season-dates';
 import {WORLD_DATA_VERSION, formatCompact, formatRank, type WorldDetail, type WorldRanks} from '../../world-lib';
@@ -361,8 +363,11 @@ export function UniversityPage({id, today}: {id: string | null; today: string}) 
         ) : (
           <>
             <section className="cx-detail-head">
-              <h1>{university.name}</h1>
-              <p className="cx-where">{place}{university.acronym ? `. ${university.acronym}` : ''}</p>
+              <div className="cx-name">
+                <SiteIcon website={university.website} text={signOf(university)} />
+                <h1>{university.name}</h1>
+              </div>
+              <p className="cx-where">{place}{university.acronym ? `. ${university.acronym}` : ''} {university.qs && <a className="qs-link" href="#ranks"><QsBadge rank={university.qs} /></a>}</p>
               {university.otherNames.length > 0 && <p className="wx-other-names">Also known as {university.otherNames.join(', ')}</p>}
               <div className="cx-links">
                 <SaveButton saved={saved.universities.includes(university.id)} onToggle={() => toggleUniversity(university.id)} />
@@ -373,8 +378,6 @@ export function UniversityPage({id, today}: {id: string | null; today: string}) 
             </section>
 
             {ADMISSIONS[university.id]?.dates && <UniversitySeason id={university.id} name={university.name} dates={ADMISSIONS[university.id].dates!} checked={ADMISSIONS[university.id].checked} today={today} />}
-
-            <UniversityRanks qs={university.qs ?? null} stated={research?.status === 'ready' ? research.info.rankings ?? [] : []} />
 
             <section className="cx-detail-grid">
               <div>
@@ -394,6 +397,8 @@ export function UniversityPage({id, today}: {id: string | null; today: string}) 
               </div>
               <ChanceBox info={info} saved={saved} onScores={updateSaved} name={university.name} canResearch={research?.status === 'none' && research.canResearch && Boolean(university.website)} onResearch={startResearch} busy={busy} loading={research === null} />
             </section>
+
+            <UniversityRanks name={university.name} qs={university.qs ?? null} fields={university.fields ?? null} stated={research?.status === 'ready' ? research.info.rankings ?? [] : []} />
 
             {research?.status === 'ready' && !busy ? (
               <AdmissionsSection info={research.info} ai={research.source === 'ai' ? {domain: research.domain, stale: research.stale} : undefined} onRefresh={startResearch} />

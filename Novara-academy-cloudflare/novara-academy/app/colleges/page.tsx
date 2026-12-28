@@ -11,8 +11,8 @@ import {SoftLink} from '../soft-link';
 import {FilterSelect, useProfileSummary, useSaved, type SelectOption} from '../site-chrome';
 import {US_COUNTRY} from '../world-lib';
 import {
-  CONTROLS, DATA_VERSION, DEFAULT_SORT, EMPTY_QUERY, MAX_PAGE, PER_PAGE, SELECTIVITY, SIZES, SORTS, STATES,
-  apiSearch, cleanSearch, formatCount, parseListQuery, parseSat, queryToSearch, type College, type ListQuery, type Option,
+  CONTROLS, DATA_VERSION, EMPTY_QUERY, MAX_PAGE, PER_PAGE, SELECTIVITY, SIZES, STATES,
+  apiSearch, cleanSearch, defaultSort, formatCount, parseListQuery, parseSat, queryToSearch, sortsOf, type College, type ListQuery, type Option,
 } from '../colleges-lib';
 
 type ListResponse = {total: number; page: number; perPage: number; results: College[]};
@@ -20,11 +20,14 @@ type ListResponse = {total: number; page: number; perPage: number; results: Coll
 const toOptions = (record: Record<string, Option>): SelectOption[] => Object.entries(record).map(([value, option]) => ({value, label: option.label}));
 const STATE_OPTIONS: SelectOption[] = STATES.map(([code, name]) => ({value: code, label: name}));
 const readQuery = (params: URLSearchParams): ListQuery => ({...parseListQuery(params), ids: []});
+// A search or a filter works on all US colleges, so it leaves the Ivy League list. The liberal arts list has 192
+// colleges and keeps them.
+const inList = (query: ListQuery, patch: Partial<ListQuery>): ListQuery => ({...query, ...patch, list: query.list === 'arts' ? 'arts' : '', page: 0});
 
 export default function CollegeExplorer() {
   const router = useRouter();
   const [query, setQuery] = useAddress('/colleges', readQuery, queryToSearch);
-  const [searchText, setSearchText] = useTypedSearch(query.q, cleanSearch, q => setQuery({...query, q, list: '', page: 0}, 'replace'));
+  const [searchText, setSearchText] = useTypedSearch(query.q, cleanSearch, q => setQuery(inList(query, {q}), 'replace'));
   const [data, setData] = useState<ListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -61,12 +64,15 @@ export default function CollegeExplorer() {
   }, [request, toSaved, attempt]);
 
   const usList = usListOf(query);
-  // A filter works on all US colleges, so it leaves the Ivy League list.
-  const update = (patch: Partial<ListQuery>) => setQuery({...query, ...patch, list: '', page: 0});
+  const inArts = usList === 'arts';
+  const update = (patch: Partial<ListQuery>) => setQuery(inList(query, patch));
   const openList = (key: UsList): boolean => {
     if (key === 'cds') return false;
     setSearchText('');
-    setQuery({...EMPTY_QUERY, sort: query.sort, ...(key === 'top' ? {sel: 'under10'} : key === 'ivy' ? {list: 'ivy'} : {})});
+    const list = key === 'ivy' || key === 'arts' ? key : '';
+    // The liberal arts list opens in its own order; other lists keep the order that the student chose.
+    const sort = list === 'arts' || !(query.sort in sortsOf(list)) ? defaultSort(list) : query.sort;
+    setQuery({...EMPTY_QUERY, list, sort, ...(key === 'top' && {sel: 'under10'})});
     return true;
   };
   const goToPage = (page: number) => {
@@ -81,7 +87,9 @@ export default function CollegeExplorer() {
     <ExplorerShell
       what={US_LISTS.find(list => list.key === usList)!.title}
       where={where}
-      lead="Real admissions data for four-year colleges: acceptance rates, SAT ranges, size and costs. Add your SAT to see your chances at each one."
+      lead={inArts
+        ? 'Small colleges that put teaching first. World rankings have almost none of them, so here they have a ranking of their own.'
+        : 'Real admissions data for four-year colleges: acceptance rates, SAT ranges, size and costs. Add your SAT to see your chances at each one.'}
       place={US_COUNTRY}
       usList={usList}
       savedCount={saved.colleges.length + saved.universities.length}
@@ -91,7 +99,7 @@ export default function CollegeExplorer() {
       <ExplorerControls
         text={searchText}
         onText={setSearchText}
-        placeholder="Search US colleges by name"
+        placeholder={inArts ? 'Search liberal arts colleges by name' : 'Search US colleges by name'}
         place={US_COUNTRY}
         onPlace={key => key !== US_COUNTRY && router.push(placeHref(key), {scroll: false})}
         countries={countries}
@@ -109,10 +117,10 @@ export default function CollegeExplorer() {
 
       <div className="cx-results-bar" ref={resultsTop}>
         <p aria-live="polite">
-          {loading ? 'Loading colleges…' : error || !data ? '' : `${formatCount(data.total)} ${data.total === 1 ? 'college' : 'colleges'}${query.sort === 'qs' && !query.q && !query.list ? ' that QS ranks in the world' : ''}`}
+          {loading ? 'Loading colleges…' : error || !data ? '' : `${formatCount(data.total)} ${inArts ? 'liberal arts ' : ''}${data.total === 1 ? 'college' : 'colleges'}${query.sort === 'qs' && !query.q && !query.list ? ' that QS ranks in the world' : query.sort === 'arts' ? ', in order by admission, graduation and pay together' : ''}`}
           {hasFilters && !loading && <button type="button" className="inline-link cx-reset" onClick={() => openList(usList)}>Clear filters</button>}
         </p>
-        <FilterSelect label="Sort" value={query.sort} onChange={sort => setQuery({...query, sort: sort || DEFAULT_SORT, page: 0})} options={toOptions(SORTS)} compact />
+        <FilterSelect label="Sort" value={query.sort} onChange={sort => setQuery({...query, sort: sort || defaultSort(query.list), page: 0})} options={toOptions(sortsOf(query.list))} compact />
       </div>
 
       {error ? (
@@ -124,7 +132,7 @@ export default function CollegeExplorer() {
       ) : (
         <div className={`cx-grid${loading ? ' cx-dim' : ''}`}>
           {data.results.map(college => (
-            <CollegeCard key={college.id} college={college} sat={sat} saved={saved.colleges.includes(college.id)} onToggle={() => toggleCollege(college.id)} />
+            <CollegeCard key={college.id} college={college} sat={sat} inArts={inArts} saved={saved.colleges.includes(college.id)} onToggle={() => toggleCollege(college.id)} />
           ))}
         </div>
       )}
@@ -139,7 +147,9 @@ export default function CollegeExplorer() {
 
       <div className="prototype-note cx-source">
         <Info size={18} />
-        <p>Data: <strong>U.S. Department of Education College Scorecard</strong>, latest figures available, for four-year colleges that report an admission rate. Colleges with fewer than 300 undergraduates appear only when you search by name. Figures can lag a year or two, so confirm on each college’s website. Reach, target and likely use only your SAT and the admission rate; treat them as a rough guide, not a prediction. <QsCredit /> Great US colleges can be low there or missing: <SoftLink className="inline-link" href="/rankings">see why</SoftLink>.</p>
+        <p>Data: <strong>U.S. Department of Education College Scorecard</strong>, latest figures available, for four-year colleges that report an admission rate. Colleges with fewer than 300 undergraduates appear only when you search by name. Figures can lag a year or two, so confirm on each college’s website. Reach, target and likely use only your SAT and the admission rate; treat them as a rough guide, not a prediction. {inArts
+          ? <>The liberal arts ranking is our own count: the average of a college’s places by admission rate, graduation rate and median pay among the liberal arts colleges. A college that does not publish all three stands at the end. <SoftLink className="inline-link" href="/rankings#arts">More about it</SoftLink>.</>
+          : <><QsCredit /> Great US colleges can be low there or missing: <SoftLink className="inline-link" href="/rankings">see why</SoftLink>.</>}</p>
       </div>
     </ExplorerShell>
   );

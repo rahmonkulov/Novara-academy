@@ -37,11 +37,12 @@ export const PLACES: readonly Place[] = [
   place('UZ', 'Uzbekistan'),
 ];
 
-export type UsList = 'all' | 'top' | 'ivy' | 'cds';
+export type UsList = 'all' | 'top' | 'ivy' | 'arts' | 'cds';
 export const US_LISTS: readonly {key: UsList; label: string; title: string; href: string}[] = [
   {key: 'all', label: 'All colleges', title: 'Every university', href: '/colleges'},
   {key: 'top', label: 'Top USA (under 10%)', title: 'Top colleges', href: '/colleges?sel=under10'},
   {key: 'ivy', label: 'Ivy League', title: 'Ivy League', href: '/colleges?list=ivy'},
+  {key: 'arts', label: 'Liberal arts', title: 'Liberal arts colleges', href: '/colleges?list=arts'},
   {key: 'cds', label: 'Common Data Set', title: 'Common Data Set', href: '/colleges/cds'},
 ];
 
@@ -49,11 +50,11 @@ export const placeOf = (query: Pick<WorldQuery, 'country' | 'region' | 'list'>):
   query.list === SAVED ? SAVED : query.country || query.region || EVERYWHERE;
 
 export const usListOf = (query: Pick<ListQuery, 'sel' | 'list'>): UsList =>
-  query.list === 'ivy' ? 'ivy' : query.sel === 'under10' ? 'top' : 'all';
+  query.list === 'ivy' || query.list === 'arts' ? query.list : query.sel === 'under10' ? 'top' : 'all';
 
 function regionName(code: string): string {
   try {
-    return new Intl.DisplayNames(['en'], {type: 'region'}).of(code) ?? code;
+    return (new Intl.DisplayNames(['en'], {type: 'region'}).of(code) ?? code).replace(/ SAR China$/, '');
   } catch {
     return code;
   }

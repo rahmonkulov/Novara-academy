@@ -15,6 +15,7 @@ const SOURCES: [string, string][] = [
   ['OpenAlex', 'https://openalex.org/'],
   ['ROR', 'https://ror.org/'],
   ['QS', 'https://www.topuniversities.com/world-university-rankings'],
+  ['Leiden Ranking', 'https://open.leidenranking.com/'],
 ];
 
 export function SiteFooter() {
@@ -33,7 +34,7 @@ export function SiteFooter() {
         ))}
         <div className="sf-end">
           <span suppressHydrationWarning>© {new Date().getFullYear()} {BRAND.name}</span>
-          <span>Data from {SOURCES.map(([name, href], i) => <span key={href}>{i > 0 && (i === SOURCES.length - 1 ? ' and ' : ', ')}<a href={href} target="_blank" rel="noreferrer">{name}</a></span>)}. Always check the official page before you apply.</span>
+          <span>Data from {SOURCES.map(([name, href], i) => <span key={href}>{i > 0 && (i === SOURCES.length - 1 ? ' and ' : ', ')}<a href={href} target="_blank" rel="noreferrer">{name}</a></span>)}. Always check the official page before you apply. University names and icons belong to the universities, and we use them only to show which one is meant.</span>
         </div>
       </div>
     </footer>

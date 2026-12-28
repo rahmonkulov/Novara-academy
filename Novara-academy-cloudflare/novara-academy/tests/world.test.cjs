@@ -2,14 +2,18 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const ts=require('typescript');
 function load(file,deps={},globals={}){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,URL,URLSearchParams,Request,Response,AbortSignal,setTimeout,...globals,require:name=>{const hit=Object.keys(deps).find(key=>name.endsWith(key));if(!hit)throw new Error('Unexpected import '+name);return deps[hit]}});return exports}
 const colleges=load('app/colleges-lib.ts');
-const lib=load('app/world-lib.ts',{'/colleges-lib':colleges});
+const fields=load('app/leiden-fields.ts');
+const lib=load('app/world-lib.ts',{'/colleges-lib':colleges,'/leiden-fields':fields});
 const plain=value=>JSON.parse(JSON.stringify(value));
-const qs=load('app/qs.ts',{'/qs-2027.json':{__esModule:true,default:JSON.parse(fs.readFileSync('app/rankings-data/qs-2027.json','utf8'))},'/world-lib':lib});
-const worldQs=load('app/world-qs.ts',{'/qs':qs,'/world-lib':lib});
+const table=name=>({__esModule:true,default:JSON.parse(fs.readFileSync(`app/rankings-data/${name}.json`,'utf8'))});
+const continents=load('app/continents.ts',{'/world-lib':lib});
+const qs=load('app/qs.ts',{'/qs-2027.json':table('qs-2027'),'/continents':continents});
+const leiden=load('app/leiden.ts',{'/leiden-2026.json':table('leiden-2026'),'/continents':continents,'/leiden-fields':fields});
+const order=load('app/world-order.ts',{'/world-lib':lib});
 
 test('world queries keep only known values, in any script',()=>{
   const query=lib.parseWorldQuery(new URLSearchParams('q=香港科技大学<script>&country=hk&region=mars&sort=evil&page=-3&list=saved&ids=I200769079,I200769079,bad,I1'));
-  assert.deepEqual(plain(query),{q:'香港科技大学 script',country:'HK',region:'',sort:'qs',page:0,list:'saved',ids:['I200769079']});
+  assert.deepEqual(plain(query),{q:'香港科技大学 script',country:'HK',region:'',sort:'qs',field:'all',page:0,list:'saved',ids:['I200769079']});
   assert.equal(lib.parseWorldQuery(new URLSearchParams('page=99999')).page,lib.WORLD_MAX_PAGE);
   assert.equal(lib.parseWorldQuery(new URLSearchParams('country=USA')).country,'');
   assert.equal(lib.parseWorldQuery(new URLSearchParams('list=ivy')).list,'');
@@ -83,6 +87,11 @@ test('countries come back sorted by name, and labels format compactly',()=>{
   assert.equal(lib.formatRank(null),'—');
 });
 
+test('a university that moved gets its new address, and only that one',()=>{
+  const site=url=>lib.toWorldUniversity({id:'https://openalex.org/I1',homepage_url:url}).website;
+  assert.deepEqual(['http://www.ferpi.uz/','https://tma.uz','https://nuu.uz/en','notferpi.uz',null].map(site),['https://fstu.uz/','https://tashmeduni.uz/','https://nuu.uz/en','https://notferpi.uz/',null]);
+});
+
 test('university pages send the OpenAlex key, and ranks that failed are fetched again next time',async()=>{
   const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
   const calls=[];let ranksDown=true;
@@ -94,7 +103,7 @@ test('university pages send the OpenAlex key, and ranks that failed are fetched 
     return json({meta:{count:1},results:[{id:'https://openalex.org/I200769079',ror:'https://ror.org/00q4vv597',type:'education',display_name:'HKUST',cited_by_count:1000}]});
   };
   const cache=load('app/server-cache.ts',{},{fetch:fetcher,setTimeout:fn=>setTimeout(fn,0)});
-  const route=load('app/api/universities/route.ts',{'cloudflare:workers':{env:{OPENALEX_API_KEY:'test-key'}},'/world-lib':lib,'/world-qs':worldQs,'/qs':qs,'/server-cache':cache});
+  const route=load('app/api/universities/route.ts',{'cloudflare:workers':{env:{OPENALEX_API_KEY:'test-key'}},'/world-lib':lib,'/world-order':order,'/leiden':leiden,'/qs':qs,'/server-cache':cache});
   let body=await (await route.GET(new Request('https://novara.test/api/universities?id=I200769079'))).json();
   assert.equal(body.university.name,'HKUST');
   assert.deepEqual(body.ranks,{country:null,world:null});
