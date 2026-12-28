@@ -289,13 +289,15 @@ export function defaultDirection(sort: string): 'asc' | 'desc' {
   return sort === NAME_SORT || columnOf(sort)?.low ? 'asc' : 'desc';
 }
 
+export const cleanCdsSearch = (text: string): string => text.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+
 export function parseCdsQuery(params: URLSearchParams): CdsQuery {
   const view = viewOf(params.get('view') ?? '');
   const wanted = params.get('sort') ?? '';
   const sort = wanted === NAME_SORT || view.columns.some(column => column.key === wanted) ? wanted : view.sort;
   const dir = params.get('dir');
   return {
-    q: (params.get('q') ?? '').replace(/[<>]/g, '').slice(0, 60),
+    q: cleanCdsSearch(params.get('q') ?? ''),
     aid: pick(params.get('aid'), AID_FILTER),
     rate: pick(params.get('rate'), RATE_FILTER),
     tests: pick(params.get('tests'), TEST_FILTER),
@@ -306,6 +308,21 @@ export function parseCdsQuery(params: URLSearchParams): CdsQuery {
     sort,
     dir: dir === 'asc' || dir === 'desc' ? dir : defaultDirection(sort),
   };
+}
+
+// What /colleges/cds shows: the table, one question for all colleges, or the list of questions.
+export type CdsPage = {query: CdsQuery; ask: string | null; side: boolean}; // ask: null = table, '' = list of questions
+export const EMPTY_CDS_PAGE: CdsPage = {query: EMPTY_CDS_QUERY, ask: null, side: false};
+
+export function parseCdsPage(params: URLSearchParams): CdsPage {
+  return {query: parseCdsQuery(params), ask: params.has('ask') ? params.get('ask') : null, side: params.get('side') === '1'};
+}
+
+export function cdsPageToSearch({query, ask, side}: CdsPage): string {
+  if (ask != null) return new URLSearchParams({ask}).toString();
+  const params = cdsQueryToSearch(query);
+  if (side) params.set('side', '1');
+  return params.toString();
 }
 
 export function cdsQueryToSearch(query: CdsQuery): URLSearchParams {

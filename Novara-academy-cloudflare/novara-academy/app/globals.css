@@ -30,7 +30,7 @@ a.quiet,a.primary,a.secondary,.cx-footer-link{text-decoration:none}
 .cx-hero-link{display:flex;width:fit-content;margin-top:12px}
 .cx-layout{max-width:1280px;width:100%;margin:0 auto;padding:56px 50px 70px;flex:1}
 .cx-heading h1{font-size:clamp(36px,4.2vw,54px);line-height:1.1;letter-spacing:-.05em;margin:20px 0 0}
-.cx-heading .lead{max-width:640px}
+.cx-heading .lead{max-width:640px;min-height:3.6em} /* two lines, so the menu stays where it is */
 .cx-controls{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:16px 18px;align-items:start;padding:22px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 .cx-search{margin:27px 0 0;padding:11px 16px;background:var(--card)}
 .cx-clear-input{border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:2px}
@@ -106,7 +106,6 @@ a.quiet,a.primary,a.secondary,.cx-footer-link{text-decoration:none}
 .wx-rank{font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:3px 10px;white-space:nowrap}
 .wx-badge{display:inline-flex;width:fit-content;margin-top:10px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#246247;background:#2f7d5a14;border:1px solid #2f7d5a33;border-radius:999px;padding:3px 10px}
 .dark .wx-badge{color:#93d8b7}
-.wx-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
 .wx-banner{display:flex;gap:12px;align-items:flex-start;margin-top:18px;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:14px}
 .wx-banner svg{flex-shrink:0;margin-top:3px}
 .wx-other-names{margin:-8px 0 18px;color:var(--muted);font-size:15px}
@@ -138,7 +137,7 @@ a.quiet,a.primary,a.secondary,.cx-footer-link{text-decoration:none}
 .wx-pending p{margin-top:10px;font-size:14px;line-height:1.8;color:var(--muted)}
 .wx-related .cx-chip-link{color:var(--foreground)}
 @media(max-width:1100px){.wx-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.wx-scholarships{grid-template-columns:1fr}}
-@media(max-width:760px){.cx-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;margin-right:-22px;padding-right:22px}.cx-chip{flex-shrink:0}.wx-filters{grid-template-columns:1fr 1fr}.wx-section{padding:18px}.top-right .cx-nav svg{display:none}}
+@media(max-width:760px){.cx-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;margin-right:-22px;padding-right:22px}.cx-chip{flex-shrink:0}.wx-section{padding:18px}.top-right .cx-nav svg{display:none}}
 .welcome-card{margin-top:30px;padding:22px 24px;border:1px solid var(--border);border-radius:14px;background:var(--surface);max-width:620px}
 .welcome-card .eyebrow{margin:0 0 8px}
 .welcome-saved{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.7;margin:0}
@@ -146,7 +145,6 @@ a.quiet,a.primary,a.secondary,.cx-footer-link{text-decoration:none}
 .welcome-card .hero-actions{margin-top:18px;gap:12px;flex-wrap:wrap}
 .welcome-card .secondary.large{gap:10px}
 .welcome-hint{margin:14px 0 0;font-size:13px;color:var(--muted);line-height:1.7}
-.cx-other-list{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:22px 0 0;font-size:14px}
 .wx-score-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .wx-score-row .cx-sat{min-width:0}
 .wx-chance-text{font-size:14px;line-height:1.75;margin:0}
@@ -199,8 +197,23 @@ a.wx-campus:hover{border-color:var(--primary)}
 .wx-campus-empty{margin:8px 0 0;font-size:13px;color:var(--muted)}
 .wx-campuses .helper{margin-top:8px;font-size:14px}
 @media(max-width:900px){.wx-campus-grid{grid-template-columns:1fr}.wx-campus-facts div{grid-template-columns:1fr;gap:2px}}
-.wx-controls{grid-template-columns:minmax(0,1fr)}
-.wx-controls .cx-search{margin-top:0}
+/* The lists that only the United States has: a second row under the menu of places. */
+.cx-tabs{display:flex;gap:26px;margin:-2px 0 20px;border-bottom:1px solid var(--border)}
+.cx-tab{display:inline-flex;align-items:center;gap:7px;flex-shrink:0;margin-bottom:-1px;padding:9px 0 12px;border-bottom:2px solid transparent;color:var(--muted);font-size:14px;font-weight:500;text-decoration:none}
+.cx-tab:hover{color:var(--foreground)}
+.cx-tab-active{border-color:var(--foreground);color:var(--foreground)}
+/* Search and place are the same on every list; the US adds its own filters below. */
+.cx-explorer{grid-template-columns:minmax(0,1fr) 260px;align-items:stretch}
+.cx-explorer .cx-search{margin:0}
+.cx-explorer>.cx-select select{min-height:50px}
+.cx-explorer .cx-sat input{min-height:46px;padding:10px 12px;font-size:14px}
+.cx-saved-group{margin-top:8px}.cx-saved-group+.cx-saved-group{margin-top:44px}
+.cx-saved-group header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 20px;margin-bottom:18px}
+.cx-saved-group h2{font-size:24px}.cx-saved-group h2 span{margin-left:4px;color:var(--muted);font-weight:500}
+.cx-saved-tools{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.cx-saved-tools .cx-sat{width:130px}.cx-saved-tools .cx-sat input{min-height:44px;padding:9px 12px;font-size:14px}
+.cx-saved-tools .secondary{padding:10px 16px;gap:9px;font-size:14px}
+@media(max-width:760px){.cx-heading .lead{min-height:5.4em}.cx-tabs{gap:22px;overflow-x:auto;margin-right:-22px;padding-right:22px}.cx-explorer{grid-template-columns:1fr}}
 
 /* Common Data Set: the explorer (/colleges/cds) and the section on college pages. */
 :root{--cds-dot:#2d6cb0;--cds-saved:#b8860b}

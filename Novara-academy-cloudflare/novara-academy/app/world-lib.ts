@@ -30,25 +30,8 @@ export const WORLD_SORTS: Record<string, WorldOption> = {
 };
 export const WORLD_DEFAULT_SORT = 'impact';
 
-// Quick categories shown as chips. "Top" means sorted by research citations within that region. US chips open
-// the US list (/colleges), which has admissions data: acceptance rates, SAT ranges and costs.
+// US universities open in the US list (/colleges), which has admissions data. The menu is in explorer-lib.ts.
 export const US_COUNTRY = 'US';
-export const WORLD_CHIPS: ReadonlyArray<{key: string; label: string; region?: string; country?: string; href?: string}> = [
-  {key: 'top-asia', label: 'Top Asia', region: 'asia'},
-  {key: 'top-europe', label: 'Top Europe', region: 'europe'},
-  {key: 'top-usa', label: 'Top USA', href: '/colleges?sel=under10'},
-  {key: 'ivy', label: 'Ivy League', href: '/colleges?list=ivy'},
-  {key: 'middle-east', label: 'Middle East', region: 'middle_east'},
-  {key: 'HK', label: 'Hong Kong', country: 'HK'},
-  {key: 'CN', label: 'China', country: 'CN'},
-  {key: 'KR', label: 'South Korea', country: 'KR'},
-  {key: 'JP', label: 'Japan', country: 'JP'},
-  {key: 'SG', label: 'Singapore', country: 'SG'},
-  {key: 'US', label: 'United States', href: '/colleges'},
-  {key: 'GB', label: 'United Kingdom', country: 'GB'},
-  {key: 'TR', label: 'Turkey', country: 'TR'},
-  {key: 'UZ', label: 'Uzbekistan', country: 'UZ'},
-];
 
 const LIST_SELECT = 'id,display_name,display_name_acronyms,geo,homepage_url,works_count,cited_by_count';
 const DETAIL_SELECT = 'id,display_name,display_name_alternatives,display_name_acronyms,geo,homepage_url,ids,works_count,cited_by_count,summary_stats,topics,associated_institutions';
@@ -76,10 +59,11 @@ export function parseWorldIds(value: string | null): string[] {
 export function parseWorldQuery(params: URLSearchParams): WorldQuery {
   const country = (params.get('country') || '').toUpperCase();
   const page = Number.parseInt(params.get('page') || '0', 10);
+  const oneCountry = /^[A-Z]{2}$/.test(country);
   return {
     q: cleanWorldSearch(params.get('q')),
-    country: /^[A-Z]{2}$/.test(country) ? country : '',
-    region: known(params.get('region'), REGIONS),
+    country: oneCountry ? country : '',
+    region: oneCountry ? '' : known(params.get('region'), REGIONS), // a country is already in one region: never ask for Uzbekistan in Europe
     sort: known(params.get('sort'), WORLD_SORTS) || WORLD_DEFAULT_SORT,
     page: Number.isFinite(page) ? Math.min(Math.max(page, 0), WORLD_MAX_PAGE) : 0,
     list: params.get('list') === 'saved' ? 'saved' : '',

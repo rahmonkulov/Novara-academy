@@ -1,17 +1,19 @@
 'use client';
 import {useEffect, useMemo, useState} from 'react';
-import {Columns3, Globe2, Info, Search, Star, Table2, X} from 'lucide-react';
-import {BRAND} from '../../brand';
+import {Columns3, Info, Search, Star, X} from 'lucide-react';
 import manifest from '../../cds-data/manifest.json';
-import {FilterSelect, SaveButton, SiteFooter, SiteHeader, useSaved} from '../../site-chrome';
-import {CONTROLS, SELECTIVITY} from '../../colleges-lib';
+import {FilterSelect, SaveButton, useSaved} from '../../site-chrome';
+import {CONTROLS} from '../../colleges-lib';
 import {CdsChart} from '../../cds-chart';
 import {loadCds} from '../../cds-load';
 import {CdsQuestions} from '../../cds-questions';
 import {AnswerText} from '../../cds-view';
+import {US_LISTS, placeName} from '../../explorer-lib';
+import {ExplorerShell, useAddress, useTypedSearch} from '../../explorer-shell';
+import {US_COUNTRY} from '../../world-lib';
 import {
-  AID_FILTER, CDS_VIEWS, COST_FILTER, EMPTY_CDS_QUERY, NAME_SORT, RATE_FILTER, TEST_FILTER,
-  cdsQueryToSearch, defaultDirection, filterColleges, findView, findingsOf, formatPercentValue, parseCdsQuery, ratePoints, shortYear, showCell, sortColleges,
+  AID_FILTER, CDS_VIEWS, COST_FILTER, EMPTY_CDS_PAGE, EMPTY_CDS_QUERY, NAME_SORT, RATE_FILTER, TEST_FILTER,
+  cdsPageToSearch, cleanCdsSearch, defaultDirection, filterColleges, findView, findingsOf, formatPercentValue, parseCdsPage, ratePoints, shortYear, showCell, sortColleges,
   type CdsCollege, type CdsQuery, type Findings,
 } from '../../cds-lib';
 
@@ -118,37 +120,15 @@ function FindingsBox({findings, onShowAid}: {findings: Findings; onShowAid: () =
 }
 
 export default function CdsExplorer() {
-  const [query, setQuery] = useState<CdsQuery>(EMPTY_CDS_QUERY);
-  const [ask, setAsk] = useState<string | null>(null); // null: the table; '' : the list of questions; a code: that question
-  const [side, setSide] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [page, setPage] = useAddress('/colleges/cds', parseCdsPage, cdsPageToSearch);
+  const {query, ask, side} = page;
+  const update = (patch: Partial<CdsQuery>, history: 'push' | 'replace' = 'push') => setPage({...page, query: {...query, ...patch}}, history);
+  const [searchText, setSearchText] = useTypedSearch(query.q, cleanCdsSearch, q => update({q}, 'replace'), 120);
   const [colleges, setColleges] = useState<CdsCollege[] | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const {saved, loaded, toggleCollege} = useSaved();
 
-  useEffect(() => {
-    document.title = `Common Data Set · ${BRAND.name}`;
-    const read = () => {
-      const params = new URLSearchParams(window.location.search);
-      setQuery(parseCdsQuery(params));
-      setAsk(params.has('ask') ? params.get('ask') : null);
-      setSide(params.get('side') === '1');
-    };
-    read();
-    setReady(true);
-    window.addEventListener('popstate', read);
-    return () => window.removeEventListener('popstate', read);
-  }, []);
-  useEffect(() => {
-    if (!ready) return;
-    const params = ask == null ? cdsQueryToSearch(query) : new URLSearchParams();
-    if (ask == null && side) params.set('side', '1');
-    if (ask != null) params.set('ask', ask);
-    const search = params.toString();
-    const url = window.location.pathname + (search ? `?${search}` : '');
-    if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, '', url);
-  }, [query, ask, side, ready]);
   useEffect(() => {
     const controller = new AbortController();
     setError('');
@@ -166,96 +146,93 @@ export default function CdsExplorer() {
   const points = useMemo(() => ratePoints(filtered), [filtered]);
   const findings = useMemo(() => findingsOf(filtered), [filtered]);
   const view = findView(query.view);
-  const update = (patch: Partial<CdsQuery>) => setQuery(current => ({...current, ...patch}));
-  const sortBy = (sort: string) => setQuery(current => ({...current, sort, dir: current.sort === sort ? (current.dir === 'asc' ? 'desc' : 'asc') : defaultDirection(sort)}));
+  const sortBy = (sort: string) => update({sort, dir: query.sort === sort ? (query.dir === 'asc' ? 'desc' : 'asc') : defaultDirection(sort)});
   const hasFilters = Boolean(query.q.trim() || query.aid || query.rate || query.tests || query.cost || query.control || query.mine);
-  const clear = () => setQuery(current => ({...EMPTY_CDS_QUERY, view: current.view, sort: current.sort, dir: current.dir}));
+  const clear = () => {
+    setSearchText('');
+    update({...EMPTY_CDS_QUERY, view: query.view, sort: query.sort, dir: query.dir});
+  };
+  const startOver = () => {
+    setSearchText('');
+    setPage(EMPTY_CDS_PAGE);
+    return true;
+  };
   const canSide = sorted.length >= 2 && sorted.length <= SIDE_BY_SIDE;
   const showSide = side && canSide;
 
   return (
-    <div className="app-shell">
-      <SiteHeader active="colleges" />
-      <main className="cx-layout cds-page">
-        <section className="cx-heading">
-          <p className="eyebrow"><span className="tiny-star">✳</span> UNIVERSITIES · UNITED STATES</p>
-          <h1>What colleges report.<br /><em>Side by side.</em></h1>
-          <p className="lead">Every year US colleges fill in the same official form, the Common Data Set. We read {manifest.colleges} of them, {number(manifest.answers)} answers in all, and put the ones that matter to international students first.</p>
-        </section>
+    <ExplorerShell
+      className="cds-page"
+      what={US_LISTS.find(list => list.key === 'cds')!.title}
+      where={placeName(US_COUNTRY)}
+      lead={`Every year US colleges fill in the same official form, the Common Data Set. We read ${manifest.colleges} of them, ${number(manifest.answers)} answers in all.`}
+      place={US_COUNTRY}
+      usList="cds"
+      savedCount={saved.colleges.length + saved.universities.length}
+      onUsList={key => key === 'cds' && startOver()}
+    >
+      <div className="cds-modes" role="group" aria-label="What to show">
+        <button type="button" aria-pressed={ask == null} onClick={() => setPage({...page, ask: null})}>Compare colleges</button>
+        <button type="button" aria-pressed={ask != null} onClick={() => setPage({...page, ask: ''})}>Look up any question</button>
+      </div>
 
-        <nav className="cx-chips" aria-label="Categories">
-          <a className="cx-chip" href="/colleges">All US</a>
-          <a className="cx-chip" href={`/colleges?sel=under10`}>Top USA ({SELECTIVITY.under10.label.toLowerCase()})</a>
-          <a className="cx-chip" href="/colleges?list=ivy">Ivy League</a>
-          <a className="cx-chip" href="/colleges?list=saved"><Star size={14} />My list{saved.colleges.length ? ` (${saved.colleges.length})` : ''}</a>
-          <span className="cx-chip cx-chip-active" aria-current="page"><Table2 size={14} />Common Data Set</span>
-          <a className="cx-chip cx-chip-link" href="/universities"><Globe2 size={14} /> All countries</a>
-        </nav>
-
-        <div className="cds-modes" role="group" aria-label="What to show">
-          <button type="button" aria-pressed={ask == null} onClick={() => setAsk(null)}>Compare colleges</button>
-          <button type="button" aria-pressed={ask != null} onClick={() => setAsk('')}>Look up any question</button>
-        </div>
-
-        {error ? (
-          <div className="form-error" role="alert">{error} <button type="button" className="inline-link" onClick={() => setAttempt(n => n + 1)}>Try again</button></div>
-        ) : !colleges || !loaded || !ready ? (
-          <div aria-busy="true" aria-label="Loading colleges"><div className="cx-skeleton cds-loading" /><div className="cx-skeleton cds-loading cds-loading-tall" /></div>
-        ) : ask != null ? (
-          <CdsQuestions colleges={colleges} saved={saved.colleges} ask={ask} onAsk={setAsk} />
-        ) : (
-          <>
-            <section className="cx-controls cds-controls" aria-label="Search and filters">
-              <label className="search-field cx-search">
-                <Search size={18} />
-                <input type="search" value={query.q} onChange={event => update({q: event.target.value})} placeholder="Search by college, city or state" aria-label="Search by college, city or state" maxLength={60} />
-                {query.q && <button type="button" className="cx-clear-input" onClick={() => update({q: ''})} aria-label="Clear search"><X size={16} /></button>}
-              </label>
-              <div className="cx-filters cx-filters-5">
-                <FilterSelect label="International aid" value={query.aid} onChange={aid => update({aid})} options={AID_FILTER} anyLabel="Any or none" />
-                <FilterSelect label="International admit rate" value={query.rate} onChange={rate => update({rate})} options={RATE_FILTER} anyLabel="Any rate" />
-                <FilterSelect label="SAT or ACT" value={query.tests} onChange={tests => update({tests})} options={TEST_FILTER} anyLabel="Any policy" />
-                <FilterSelect label="Price of a year" value={query.cost} onChange={cost => update({cost})} options={COST_FILTER} anyLabel="Any price" />
-                <FilterSelect label="Type" value={query.control} onChange={control => update({control})} options={Object.entries(CONTROLS).map(([value, option]) => ({value, label: option.label}))} anyLabel="Any type" />
-              </div>
-            </section>
-
-            {query.view === 'international' && !showSide && points.length > 1 && (
-              <section className="cds-overview" aria-label="International and overall admit rates">
-                <CdsChart points={points} saved={saved.colleges} named={findings.gap?.college.id} />
-                <FindingsBox findings={findings} onShowAid={() => update({sort: 'share', dir: 'desc'})} />
-              </section>
-            )}
-
-            <div className="cx-results-bar cds-results-bar">
-              <p aria-live="polite">
-                {sorted.length} {sorted.length === 1 ? 'college' : 'colleges'}
-                {hasFilters && <button type="button" className="inline-link cx-reset" onClick={clear}>Clear filters</button>}
-              </p>
-              <button type="button" className={`cx-chip${query.mine ? ' cx-chip-active' : ''}`} aria-pressed={query.mine} disabled={!mine && !query.mine} title={mine ? undefined : 'Tap the star next to a college to add it to your list'} onClick={() => update({mine: !query.mine})}><Star size={14} />My list only{mine ? ` (${mine})` : ''}</button>
-              <button type="button" className={`cx-chip${showSide ? ' cx-chip-active' : ''}`} aria-pressed={showSide} disabled={!canSide} title={canSide ? undefined : `Works with 2 to ${SIDE_BY_SIDE} colleges. Star some, then choose “My list only”.`} onClick={() => setSide(value => !value)}><Columns3 size={14} />Side by side</button>
+      {error ? (
+        <div className="form-error" role="alert">{error} <button type="button" className="inline-link" onClick={() => setAttempt(n => n + 1)}>Try again</button></div>
+      ) : !colleges || !loaded ? (
+        <div aria-busy="true" aria-label="Loading colleges"><div className="cx-skeleton cds-loading" /><div className="cx-skeleton cds-loading cds-loading-tall" /></div>
+      ) : ask != null ? (
+        <CdsQuestions colleges={colleges} saved={saved.colleges} ask={ask} onAsk={code => setPage({...page, ask: code})} />
+      ) : (
+        <>
+          <section className="cx-controls cds-controls" aria-label="Search and filters">
+            <label className="search-field cx-search">
+              <Search size={18} />
+              <input type="search" value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Search by college, city or state" aria-label="Search by college, city or state" maxLength={60} />
+              {searchText && <button type="button" className="cx-clear-input" onClick={() => setSearchText('')} aria-label="Clear search"><X size={16} /></button>}
+            </label>
+            <div className="cx-filters cx-filters-5">
+              <FilterSelect label="International aid" value={query.aid} onChange={aid => update({aid})} options={AID_FILTER} anyLabel="Any or none" />
+              <FilterSelect label="International admit rate" value={query.rate} onChange={rate => update({rate})} options={RATE_FILTER} anyLabel="Any rate" />
+              <FilterSelect label="SAT or ACT" value={query.tests} onChange={tests => update({tests})} options={TEST_FILTER} anyLabel="Any policy" />
+              <FilterSelect label="Price of a year" value={query.cost} onChange={cost => update({cost})} options={COST_FILTER} anyLabel="Any price" />
+              <FilterSelect label="Type" value={query.control} onChange={control => update({control})} options={Object.entries(CONTROLS).map(([value, option]) => ({value, label: option.label}))} anyLabel="Any type" />
             </div>
-            {!showSide && (
-              <nav className="cx-chips cds-tabs" aria-label="Columns to show">
-                {CDS_VIEWS.map(item => <button key={item.id} type="button" className={`cx-chip${view.id === item.id ? ' cx-chip-active' : ''}`} aria-pressed={view.id === item.id} onClick={() => update({view: item.id, sort: item.sort, dir: defaultDirection(item.sort)})}>{item.title}</button>)}
-              </nav>
-            )}
-            {!sorted.length ? (
-              <div className="empty-state"><Search size={28} /><h3>No college matches.</h3><p>Remove a filter or try a shorter name.</p></div>
-            ) : showSide ? (
-              <SideBySide colleges={sorted} saved={saved.colleges} onToggle={toggleCollege} />
-            ) : (
-              <CollegeTable colleges={sorted} query={query} saved={saved.colleges} onToggle={toggleCollege} onSort={sortBy} />
-            )}
-          </>
-        )}
+          </section>
 
-        <div className="prototype-note cx-source">
-          <Info size={18} />
-          <p>Data: each college’s own <strong>Common Data Set</strong>, mostly the {shortYear(manifest.newestYear)} files, read by a program from the official PDF or Excel files and checked with sums. A <strong>?</strong> marks answers that are not clear in the file. A dash means the college gave no answer, or we could not read it. “International” means students who are not US citizens or permanent residents. Always confirm deadlines and prices on the college’s website.</p>
-        </div>
-      </main>
-      <SiteFooter />
-    </div>
+          {query.view === 'international' && !showSide && points.length > 1 && (
+            <section className="cds-overview" aria-label="International and overall admit rates">
+              <CdsChart points={points} saved={saved.colleges} named={findings.gap?.college.id} />
+              <FindingsBox findings={findings} onShowAid={() => update({sort: 'share', dir: 'desc'})} />
+            </section>
+          )}
+
+          <div className="cx-results-bar cds-results-bar">
+            <p aria-live="polite">
+              {sorted.length} {sorted.length === 1 ? 'college' : 'colleges'}
+              {hasFilters && <button type="button" className="inline-link cx-reset" onClick={clear}>Clear filters</button>}
+            </p>
+            <button type="button" className={`cx-chip${query.mine ? ' cx-chip-active' : ''}`} aria-pressed={query.mine} disabled={!mine && !query.mine} title={mine ? undefined : 'Tap the star next to a college to add it to your list'} onClick={() => update({mine: !query.mine})}><Star size={14} />My list only{mine ? ` (${mine})` : ''}</button>
+            <button type="button" className={`cx-chip${showSide ? ' cx-chip-active' : ''}`} aria-pressed={showSide} disabled={!canSide} title={canSide ? undefined : `Works with 2 to ${SIDE_BY_SIDE} colleges. Star some, then choose “My list only”.`} onClick={() => setPage({...page, side: !side})}><Columns3 size={14} />Side by side</button>
+          </div>
+          {!showSide && (
+            <nav className="cx-chips cds-tabs" aria-label="Columns to show">
+              {CDS_VIEWS.map(item => <button key={item.id} type="button" className={`cx-chip${view.id === item.id ? ' cx-chip-active' : ''}`} aria-pressed={view.id === item.id} onClick={() => update({view: item.id, sort: item.sort, dir: defaultDirection(item.sort)})}>{item.title}</button>)}
+            </nav>
+          )}
+          {!sorted.length ? (
+            <div className="empty-state"><Search size={28} /><h3>No college matches.</h3><p>Remove a filter or try a shorter name.</p></div>
+          ) : showSide ? (
+            <SideBySide colleges={sorted} saved={saved.colleges} onToggle={toggleCollege} />
+          ) : (
+            <CollegeTable colleges={sorted} query={query} saved={saved.colleges} onToggle={toggleCollege} onSort={sortBy} />
+          )}
+        </>
+      )}
+
+      <div className="prototype-note cx-source">
+        <Info size={18} />
+        <p>Data: each college’s own <strong>Common Data Set</strong>, mostly the {shortYear(manifest.newestYear)} files, read by a program from the official PDF or Excel files and checked with sums. A <strong>?</strong> marks answers that are not clear in the file. A dash means the college gave no answer, or we could not read it. “International” means students who are not US citizens or permanent residents. Always confirm deadlines and prices on the college’s website.</p>
+      </div>
+    </ExplorerShell>
   );
 }
