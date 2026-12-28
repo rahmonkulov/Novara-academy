@@ -238,13 +238,14 @@ test('the liberal arts list keeps its own order and its filters in the address a
   assert.equal(new URL(colleges.buildListUrl(read('state=ME'),'KEY')).searchParams.get('school.carnegie_basic'),null);
 });
 
-test('icons: the website of a university becomes two or four addresses, and nothing else gets through',()=>{
+test('icons: the website of a university becomes a few addresses of two icon services, and nothing else gets through',()=>{
   const icons=load('app/site-icons.ts');
   assert.deepEqual(['https://www2.oakwood.edu/','http://www.tsinghua.edu.cn/en/','https://u-tokyo.ac.jp','ftp://x','',null,'https://localhost/','https://127.0.0.1/'].map(icons.hostOf),['oakwood.edu','tsinghua.edu.cn','u-tokyo.ac.jp','','','','','']);
   assert.deepEqual(['web.mit.edu','eng.hit.edu.cn','ox.ac.uk','ethz.ch','univ-paris1.fr','manchester.unh.edu'].map(icons.baseOf),['mit.edu','hit.edu.cn','ox.ac.uk','ethz.ch','univ-paris1.fr','unh.edu']);
   assert.deepEqual(['stanford.edu','a','evil.com/x','x.edu:80','../x.edu','X.EDU','-a.edu',null].map(value=>icons.parseHost(value)),['stanford.edu',null,null,null,null,null,null,null]);
-  assert.equal(icons.iconSources('stanford.edu').length,2);assert.equal(icons.iconSources('web.mit.edu').length,4);
-  assert.ok(icons.iconSources('stanford.edu').every(url=>new URL(url).host==='t3.gstatic.com'));
+  const sizes=host=>plain(icons.iconSources(host)).map(urls=>urls.length);
+  assert.deepEqual([sizes('stanford.edu'),sizes('web.mit.edu')],[[3,2],[6,4]]);
+  assert.deepEqual(plain(icons.iconSources('stanford.edu')).map(urls=>[...new Set(urls.map(url=>new URL(url).host))]),[['t3.gstatic.com'],['icons.duckduckgo.com']]);
   const png=Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,128,0,0,0,128,8]);
   assert.deepEqual([icons.iconWidth(png),icons.iconWidth(Uint8Array.from([255,216])),icons.isIcon('image/png; charset=x'),icons.isIcon('image/svg+xml'),icons.isIcon('text/html'),icons.isIcon(null)],[128,1,true,false,false,false]);
 });

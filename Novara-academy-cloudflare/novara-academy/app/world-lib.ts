@@ -170,6 +170,16 @@ export type WorldDetail = WorldUniversity & {
 export type WorldRanks = {country: number | null; world: number | null};
 export type Country = {code: string; name: string; count: number};
 
+// Universities that have a new address since OpenAlex wrote down the old one (checked on December 28, 2026).
+const MOVED: Record<string, string> = {
+  'ferpi.uz': 'https://fstu.uz/', // Ferghana Polytechnical Institute → Fergana State Technical University
+  'tma.uz': 'https://tashmeduni.uz/', // Tashkent Medical Academy → Tashkent State Medical University
+};
+function websiteOf(value: unknown): string | null {
+  const url = safeUrl(value);
+  return url && (MOVED[new URL(url).hostname.replace(/^www\./, '')] ?? url);
+}
+
 export function toWorldUniversity(row: Row): WorldUniversity {
   const geo = obj(row.geo);
   const acronym = list(row.display_name_acronyms).map(text).find(Boolean) || '';
@@ -180,7 +190,7 @@ export function toWorldUniversity(row: Row): WorldUniversity {
     city: text(geo.city),
     country: text(geo.country),
     countryCode: text(geo.country_code),
-    website: safeUrl(row.homepage_url),
+    website: websiteOf(row.homepage_url),
     works: num(row.works_count),
     citations: num(row.cited_by_count),
   };

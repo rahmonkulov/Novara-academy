@@ -87,6 +87,11 @@ test('countries come back sorted by name, and labels format compactly',()=>{
   assert.equal(lib.formatRank(null),'—');
 });
 
+test('a university that moved gets its new address, and only that one',()=>{
+  const site=url=>lib.toWorldUniversity({id:'https://openalex.org/I1',homepage_url:url}).website;
+  assert.deepEqual(['http://www.ferpi.uz/','https://tma.uz','https://nuu.uz/en','notferpi.uz',null].map(site),['https://fstu.uz/','https://tashmeduni.uz/','https://nuu.uz/en','https://notferpi.uz/',null]);
+});
+
 test('university pages send the OpenAlex key, and ranks that failed are fetched again next time',async()=>{
   const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
   const calls=[];let ranksDown=true;
