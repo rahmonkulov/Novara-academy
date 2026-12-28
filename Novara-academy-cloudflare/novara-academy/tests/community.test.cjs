@@ -544,9 +544,10 @@ test('the invitation: every university gets its own address, and Gmail gets the 
   assert.deepEqual(plain(letter.readLetter(letter.letterHash(ready))),ready);assert.match(letter.letterHash(ready),/^#letter=[\w-]+$/);
   assert.deepEqual(['','#x','#letter=','#letter=%%%','#letter=abc'].map(letter.readLetter),[null,null,null,null,null]);
   const url=new URL(letter.gmailWith(ready,'https://novara.test/join/abc',ready.from));
-  assert.deepEqual([url.host,...['authuser','view','to','su','body'].map(key=>url.searchParams.get(key))],['mail.google.com','me@gmail.com','cm','UGadm@LN.edu.hk',ready.subject,'Salom 👋\n\nhttps://novara.test/join/abc\n100% free + easy']);
+  assert.deepEqual([url.host,url.pathname,...['view','to','su','body'].map(key=>url.searchParams.get(key))],['mail.google.com','/mail/u/me@gmail.com/','cm','UGadm@LN.edu.hk',ready.subject,'Salom 👋\n\nhttps://novara.test/join/abc\n100% free + easy']);
   assert.ok(!url.href.includes('+'),'a plus sign can be read as a space');
-  assert.equal(new URL(letter.gmailWith(ready,'x','')).searchParams.has('authuser'),false);
+  assert.equal(new URL(letter.gmailWith(ready,'x','')).pathname,'/mail/');
+  assert.equal(new URL(letter.gmailWith(ready,'x','a/../b?c@gmail.com')).pathname,'/mail/u/a%2F..%2Fb%3Fc@gmail.com/','an odd address stays in its place');
 });
 
 test('reports do not hide what a university says',async()=>{
