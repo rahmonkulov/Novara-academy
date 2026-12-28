@@ -1,11 +1,11 @@
 // University Explorer helpers: every university worldwide. Pure functions only, shared by the API route,
-// the pages and the tests. Data source: OpenAlex (openalex.org), open data under CC0.
-// Citations and papers measure research strength. They are not a teaching or admissions ranking.
+// the pages and the tests. Data source: OpenAlex (openalex.org), open data under CC0, and the order of the
+// QS World University Rankings (qs.ts). Citations and papers measure research strength, not teaching.
 import {safeUrl} from './colleges-lib';
 
 export const OPENALEX_URL = 'https://api.openalex.org/institutions';
 // Bump when filters or the response shape change, so cached answers from older versions are not reused.
-export const WORLD_DATA_VERSION = 3;
+export const WORLD_DATA_VERSION = 4;
 export const WORLD_PER_PAGE = 24;
 export const WORLD_MAX_PAGE = 199;
 export const MAX_SAVED_UNIVERSITIES = 60;
@@ -24,17 +24,18 @@ export const REGIONS: Record<string, WorldOption> = {
 };
 
 export const WORLD_SORTS: Record<string, WorldOption> = {
+  qs: {label: 'QS World Ranking', value: ''}, // OpenAlex does not have it: world-qs.ts puts these lists together
   impact: {label: 'Top research first', value: 'cited_by_count:desc'},
   output: {label: 'Most research papers', value: 'works_count:desc'},
   name: {label: 'Name (A–Z)', value: 'display_name:asc'},
 };
-export const WORLD_DEFAULT_SORT = 'impact';
+export const WORLD_DEFAULT_SORT = 'qs';
 
 // US universities open in the US list (/colleges), which has admissions data. The menu is in explorer-lib.ts.
 export const US_COUNTRY = 'US';
 
-const LIST_SELECT = 'id,display_name,display_name_acronyms,geo,homepage_url,works_count,cited_by_count';
-const DETAIL_SELECT = 'id,display_name,display_name_alternatives,display_name_acronyms,geo,homepage_url,ids,works_count,cited_by_count,summary_stats,topics,associated_institutions';
+const LIST_SELECT = 'id,ror,display_name,display_name_acronyms,geo,homepage_url,works_count,cited_by_count';
+const DETAIL_SELECT = 'id,ror,display_name,display_name_alternatives,display_name_acronyms,geo,homepage_url,ids,works_count,cited_by_count,summary_stats,topics,associated_institutions';
 
 export type WorldQuery = {q: string; country: string; region: string; sort: string; page: number; list: string; ids: string[]};
 export const EMPTY_WORLD_QUERY: WorldQuery = {q: '', country: '', region: '', sort: WORLD_DEFAULT_SORT, page: 0, list: '', ids: []};
@@ -89,7 +90,7 @@ export function worldApiSearch(query: WorldQuery, savedIds: string[]): string {
   return params.toString();
 }
 
-export function buildWorldListUrl(query: WorldQuery): string {
+export function buildWorldListUrl(query: WorldQuery, perPage = WORLD_PER_PAGE): string {
   const filters = ['type:education'];
   if (query.ids.length) {
     filters.push(`ids.openalex:${query.ids.join('|')}`);
@@ -99,13 +100,18 @@ export function buildWorldListUrl(query: WorldQuery): string {
   }
   const params = new URLSearchParams({
     filter: filters.join(','),
-    sort: (WORLD_SORTS[query.sort] || WORLD_SORTS[WORLD_DEFAULT_SORT]).value,
-    per_page: String(WORLD_PER_PAGE),
+    sort: WORLD_SORTS[query.sort]?.value || WORLD_SORTS.impact.value,
+    per_page: String(perPage),
     page: String(query.page + 1),
     select: LIST_SELECT,
   });
   if (query.q && !query.ids.length) params.set('search', query.q);
   return `${OPENALEX_URL}?${params}`;
+}
+
+// Some universities by their ROR records. Not only type:education: Sciences Po, for one, is filed as a facility.
+export function buildRorUrl(records: string[]): string {
+  return `${OPENALEX_URL}?${new URLSearchParams({filter: `ror:${records.join('|')}`, per_page: '100', select: `${LIST_SELECT},type`})}`;
 }
 
 export function buildWorldDetailUrl(id: string): string {
@@ -141,6 +147,7 @@ export type WorldUniversity = {
   website: string | null;
   works: number | null;
   citations: number | null;
+  qs?: string | null; // its place in the QS ranking, added by the route
 };
 
 export type WorldDetail = WorldUniversity & {

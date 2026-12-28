@@ -255,7 +255,7 @@ function InternationalView({file}: {file: CdsFile}) {
   const formNames = forms.length ? capital(forms.join(', ')) : capital(shorten(otherForm, 80));
   const decisive = CDS_GROUPS[0].blocks.find(block => block.kind === 'factors')!.rows.filter(row => text(row.cells[0]!) === 'Very important').map(row => row.label);
   const aidType = answers['X.intl_aid'];
-  const mistakes = file.notes.filter(note => ['H6', 'C8'].includes(note.question));
+  const mistakes = file.notes.filter(note => ['H6', 'C8', 'G1'].includes(note.question));
   return (
     <>
       <div className="cx-metrics cds-facts">
@@ -268,7 +268,7 @@ function InternationalView({file}: {file: CdsFile}) {
         <Fact label="Regular deadline" value={dates('C.1402+C.1403') ?? nothing} note={early.length ? `${capital(early.join(', '))}. Confirm on the college’s website.` : 'Confirm on the college’s website.'} />
         <Fact label="Aid forms" value={formNames || nothing} long={formNames.length > 30} note={formNotes.length ? formNotes.join('. ') : undefined} />
       </div>
-      <PriceTable answers={answers} year={file.priceYear ? shortYear(file.priceYear) : 'as in the file'} />
+      <PriceTable answers={answers} year={file.priceYear ? shortYear(file.priceYear) : 'as in the file'} lastYear={file.priceYear != null && file.priceYear <= manifest.newestYear} />
       {decisive.length > 0 && <p className="cds-decisive"><strong>Very important in the decision:</strong> {decisive.join(', ')}.</p>}
       {mistakes.map(note => (
         <p className="cds-mistake" key={note.says}><TriangleAlert size={15} aria-hidden="true" /><span><strong>Problem in the official file.</strong> {note.says}. {note.problem}.</span></p>

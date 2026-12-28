@@ -10,10 +10,13 @@ import facts from './home/facts.json';
 import {Hero} from './home/hero';
 import {StartBand} from './home/start-band';
 import {Count, GapChart, PayBars} from './home/visuals';
+import {IVY, IVY_TITLE, LOW} from './rankings/ivy';
+import {SlopeChart} from './rankings/slope-chart';
 import {SiteFooter} from './site-footer';
 import {SiteHeader} from './site-header';
 import {SoftLink} from './soft-link';
 import type {Known} from './university-search';
+import {ordinal} from './us-standing';
 
 export const dynamic = 'force-dynamic'; // the page counts the days, so it is drawn anew for every visit
 
@@ -67,6 +70,15 @@ export default async function Home({searchParams}: {searchParams: Promise<Record
             link={`Compare all ${facts.colleges} colleges`}
           >
             Usually, yes. At {facts.lower} of {facts.rates.length} colleges, international applicants get in less often than everyone else. The widest gap: {facts.gap.name.split(':')[0]} admits {Math.round(facts.gap.all)}% of all applicants and {Math.round(facts.gap.international)}% of the international ones.
+          </Question>
+          <Question
+            id="ask-rank"
+            title="Which ranking should I trust?"
+            visual={<div className="slope-card"><SlopeChart rows={IVY.rows} title={IVY_TITLE} /></div>}
+            href="/rankings"
+            link="Compare the rankings"
+          >
+            Not only one. QS ranks {LOW.name} {ordinal(LOW.qs)} in the world, but only {LOW.admit - 1} US colleges are harder to get into. Half of a QS score is about research. How hard it is to get in does not count there.
           </Question>
           <Question
             id="ask-pay"

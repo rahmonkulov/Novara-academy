@@ -3,9 +3,11 @@ import {
   WORLD_DATA_VERSION, WORLD_PER_PAGE, buildCountriesUrl, buildRankUrl, buildWorldDetailUrl, buildWorldListUrl, parseWorldId,
   parseWorldQuery, toCountries, toWorldDetail, toWorldUniversity,
 } from '../../world-lib';
+import {qsRank} from '../../qs';
+import {qsPage} from '../../world-qs';
 import {UpstreamError, cached, fail, fetchJson, respond, upstreamFailure} from '../../server-cache';
 
-// GET /api/universities?q=&country=&region=&sort=&page=&ids=  → a page of universities worldwide
+// GET /api/universities?q=&country=&region=&sort=&page=&ids=  → a page of universities worldwide, in the QS order or by research
 // GET /api/universities?id=I200769079                         → one university, with its rank by citations
 // GET /api/universities?countries=1                           → countries that have universities
 // Data comes from OpenAlex (open data, CC0). Set the runtime Secret OPENALEX_API_KEY (free at
@@ -16,6 +18,8 @@ type ListResponse = {meta?: {count?: unknown}; results?: unknown; group_by?: unk
 
 const rowsOf = (data: ListResponse): Record<string, unknown>[] =>
   Array.isArray(data.results) ? (data.results as Record<string, unknown>[]) : [];
+
+const withRank = (row: Record<string, unknown>) => ({...toWorldUniversity(row), qs: qsRank(row.ror)});
 
 function authHeaders(): Record<string, string> {
   const key = (env as unknown as Record<string, string | undefined>).OPENALEX_API_KEY;
@@ -43,8 +47,10 @@ export async function GET(req: Request) {
     if (params.has('id')) {
       const id = parseWorldId(params.get('id'));
       if (!id) return fail('We could not find that university.', 400);
-      const detail = await cached(`${v}:detail:${id}`, async () =>
-        JSON.stringify(toWorldDetail(await fetchJson<Record<string, unknown>>(buildWorldDetailUrl(id), authHeaders()))));
+      const detail = await cached(`${v}:detail:${id}`, async () => {
+        const row = await fetchJson<Record<string, unknown>>(buildWorldDetailUrl(id), authHeaders());
+        return JSON.stringify({...toWorldDetail(row), qs: qsRank(row.ror)});
+      });
       const university = JSON.parse(detail) as ReturnType<typeof toWorldDetail>;
       const citations = university.citations ?? 0;
       // Ranks are cached only when both counts arrive, so a failed count is retried on the next visit.
@@ -60,9 +66,13 @@ export async function GET(req: Request) {
     }
     const query = parseWorldQuery(params);
     const body = await cached(`${v}:list:${JSON.stringify(query)}`, async () => {
+      if (query.sort === 'qs' && !query.ids.length) {
+        const {rows, ...counts} = await qsPage(query, url => fetchJson<ListResponse>(url, authHeaders()));
+        return JSON.stringify({...counts, page: query.page, perPage: WORLD_PER_PAGE, results: rows.map(withRank)});
+      }
       const data = await fetchJson<ListResponse>(buildWorldListUrl(query), authHeaders());
       const total = Number(data.meta?.count);
-      return JSON.stringify({total: Number.isFinite(total) ? total : 0, page: query.page, perPage: WORLD_PER_PAGE, results: rowsOf(data).map(toWorldUniversity)});
+      return JSON.stringify({total: Number.isFinite(total) ? total : 0, page: query.page, perPage: WORLD_PER_PAGE, results: rowsOf(data).map(withRank)});
     });
     return respond(body);
   } catch (error) {

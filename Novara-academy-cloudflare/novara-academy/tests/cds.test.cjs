@@ -400,3 +400,16 @@ test('prices are for international students, and the lower price for Americans s
   }
   assert.ok(shown>=100);
 });
+
+test('a price has the right year: 16 colleges put the 2025–26 price under a 2026–27 heading, and USC an even older one',()=>{
+  // Compared with the 2025–26 tuition and fees that every college reports to the US government (College Scorecard, 28 December 2026).
+  const {pricesOf}=load('app/prices.ts');
+  const year=new Map(documents.map(row=>[row[1],row[6]]));
+  for(const id of [115409,121257,130697,134130,160755,161004,163286,164465,164988,173902,182670,190099,216287,228778,236948,243744])assert.equal(year.get(id),'2025-2026',String(id));
+  for(const id of [110635,121345,130590,199120,212911,123961,243780])assert.equal(year.get(id),'2026-2027',String(id));
+  const usc=answers.get(1239612025);
+  const {lines,paid,total}=pricesOf(usc);
+  assert.deepEqual([lines[0].international,lines[1].international,paid.international,total],[75384,1952,99288,null]);
+  assert.equal(usc['G.101'][1],null,'the number is not on a page of the file');
+  assert.ok(notes.some(([id,question])=>id===123961&&question==='G1'));
+});

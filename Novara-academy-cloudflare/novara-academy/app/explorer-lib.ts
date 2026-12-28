@@ -20,7 +20,7 @@ export function placeHref(key: string): string {
 
 const place = (key: string, label: string): Place => ({key, label, href: placeHref(key)});
 
-// "Top" means most research citations within that region.
+// "Top" means best places in the QS ranking within that region.
 export const PLACES: readonly Place[] = [
   place(EVERYWHERE, 'All countries'),
   place(US_COUNTRY, 'United States'),

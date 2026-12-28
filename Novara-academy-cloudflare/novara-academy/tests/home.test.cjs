@@ -6,7 +6,7 @@ const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 const colleges=load('app/colleges-lib.ts');
 const world=load('app/world-lib.ts',{'/colleges-lib':colleges});
 const menu=load('app/explorer-lib.ts',{'/colleges-lib':colleges,'/world-lib':world});
-const search=load('app/university-search.tsx',{'/explorer-lib':menu,'/load-json':{},'/world-lib':world});
+const search=load('app/university-search.tsx',{'/qs-credit':{},'/explorer-lib':menu,'/load-json':{},'/world-lib':world});
 const sky=load('app/home/night-sky.ts');
 
 test('the facts on the home page are up to date (run: node scripts/home-facts.cjs)',()=>{
