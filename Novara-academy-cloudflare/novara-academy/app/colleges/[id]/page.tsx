@@ -4,6 +4,7 @@ import {ArrowLeft, ExternalLink, Info, Target} from 'lucide-react';
 import {BRAND} from '../../brand';
 import {SaveButton, SiteFooter, SiteHeader, useSaved} from '../../site-chrome';
 import {loadJson} from '../../load-json';
+import {CollegeCds} from '../../cds-view';
 import {
   DATA_VERSION, OWNERSHIP_LABEL, TEST_POLICY_LABEL, chanceFor, formatCount, formatMoney, formatPercent, formatRate, formatSatRange, formatShare,
   parseId, parseSat, type CollegeDetail,
@@ -120,9 +121,11 @@ export default function CollegePage() {
               </aside>
             </section>
 
+            <CollegeCds id={college.id} name={college.name} />
+
             <div className="prototype-note cx-source">
               <Info size={18} />
-              <p>Data: <strong>U.S. Department of Education College Scorecard</strong>, latest figures available. The SAT middle 50% adds the two section ranges. Median earnings cover students who received US federal aid. Coming next: early decision numbers and aid for international students from this college’s Common Data Set.</p>
+              <p>Data at the top of this page: <strong>U.S. Department of Education College Scorecard</strong>, latest figures available. The SAT middle 50% adds the two section ranges. Median earnings cover students who received US federal aid. The Common Data Set part comes from the college itself and is often a year or two newer, so the numbers can differ.</p>
             </div>
           </>
         )}

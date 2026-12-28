@@ -1,6 +1,6 @@
 'use client';
 import {useEffect, useRef, useState} from 'react';
-import {ArrowLeft, ArrowRight, Globe2, Info, Search, Star, X} from 'lucide-react';
+import {ArrowLeft, ArrowRight, Globe2, Info, Search, Star, Table2, X} from 'lucide-react';
 import {FilterSelect, ProfileNote, SaveButton, SiteFooter, SiteHeader, useProfileSummary, useSaved, type SelectOption} from '../site-chrome';
 import {loadJson} from '../load-json';
 import {WORLD_DATA_VERSION, type Country} from '../world-lib';
@@ -151,7 +151,7 @@ export default function CollegeExplorer() {
         <section className="cx-heading">
           <p className="eyebrow"><span className="tiny-star">✳</span> UNIVERSITIES · UNITED STATES</p>
           <h1>Real admissions data.<br /><em>Every US college.</em></h1>
-          <p className="lead">Search four-year US colleges by acceptance rate, size, state and type. Add your SAT once to see which ones are a reach, a target or likely for you. <a className="inline-link" href="/universities">Looking outside the US? Explore universities worldwide.</a></p>
+          <p className="lead">Search four-year US colleges by acceptance rate, size, state and type. Add your SAT once to see which ones are a reach, a target or likely for you. <a className="inline-link" href="/colleges/cds">Compare aid and admission for international students.</a> <a className="inline-link" href="/universities">Looking outside the US? Explore universities worldwide.</a></p>
         </section>
 
         <nav className="cx-chips" aria-label="Categories">
@@ -160,6 +160,7 @@ export default function CollegeExplorer() {
               {chip.key === 'saved' && <Star size={14} />}{chip.label}
             </button>
           ))}
+          <a className="cx-chip" href="/colleges/cds"><Table2 size={14} />Common Data Set</a>
           <a className="cx-chip cx-chip-link" href="/universities"><Globe2 size={14} /> All countries</a>
         </nav>
 

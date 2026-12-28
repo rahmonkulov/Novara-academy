@@ -185,7 +185,7 @@ export function SiteFooter() {
       <span>© {new Date().getFullYear()} {BRAND.name}</span>
       <div>
         <a className="cx-footer-link" href="/">Find my college fit</a>
-        <span>Data: U.S. Department of Education College Scorecard and OpenAlex.</span>
+        <span>Data: U.S. Department of Education College Scorecard, colleges’ Common Data Sets and OpenAlex.</span>
       </div>
     </footer>
   );
