@@ -48,7 +48,7 @@ function scoreChecks(info: AdmissionsInfo | undefined, saved: Saved): Check[] {
   }
   if (info.satMin) {
     const sat = parseSat(saved.sat);
-    const note = info.satNote ? ` ${info.satNote}` : '';
+    const note = info.satNote ? ` ${info.satNote.replace(/\.?$/, '.')}` : '';
     checks.push(sat == null
       ? {tone: 'unknown', label: 'SAT', text: `Reference score ${info.satMin}.${note} Add your SAT to check.`}
       : sat >= info.satMin

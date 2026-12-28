@@ -47,6 +47,20 @@ test('all entries are unique, in order, and open a page of this site',()=>{
   assert.equal(all.filter(item=>item.kind==='scholarship').length,scholarships.GOVERNMENT_SCHOLARSHIPS.filter(item=>item.closes).length);
 });
 
+test('the universities that are invited first find their own facts next to the talk',()=>{
+  const {factsOf}=load('app/community/facts.ts',{'/admissions-data':{ADMISSIONS},'/deadlines':lib});
+  const cell=(id,label)=>factsOf(id,'2026-12-28').rows.find(row=>row[0]===label)?.slice(1);
+  for(const id of ['I165488957','I14243506','I168719708','I4210086892','I4210159968','I258800397','I141568987'])assert.ok(cell(id,'Next deadline'),id);
+  assert.deepEqual(plain(cell('I14243506','Next deadline')),['February 11','Main round, in 45 days']);
+  assert.deepEqual(plain(cell('I14243506','IELTS')),['6.0 or more']);
+  assert.deepEqual(plain(cell('I165488957','Applying costs')),['HK$200']);
+  assert.deepEqual(plain(cell('I258800397','Applying costs')),['US$85']);
+  assert.deepEqual(plain(cell('I157485424','Applying costs')),['US$80']);
+  assert.deepEqual(plain(cell('I4210159968','Applying costs')),['Free']);
+  assert.equal(cell('I141568987','Applying costs'),undefined);
+  assert.equal(factsOf('I999','2026-12-28'),null);
+});
+
 test('the dates that the Common Data Set has wrong are right here',()=>{
   assert.ok(find('Georgetown University','2027-01-01'));
   assert.ok(!find('Georgetown University','2027-01-10'));
@@ -81,6 +95,7 @@ test('the tour shows different places, in order of closing',()=>{
     const stops=lib.tour(all,today);
     assert.ok(stops.length>=3,today);
     assert.ok(stops.every((stop,i)=>stop.date>=today&&(!i||stops[i-1].date<stop.date)),today);
+    assert.equal(new Set(stops.map(stop=>stop.ref)).size,stops.length,today);
   }
   assert.ok(new Set(lib.tour(all,'2026-12-28').map(stop=>stop.country)).size>=5);
   assert.notEqual(lib.tour(all,'2026-12-28',1)[1].name,lib.tour(all,'2026-12-28')[1].name);

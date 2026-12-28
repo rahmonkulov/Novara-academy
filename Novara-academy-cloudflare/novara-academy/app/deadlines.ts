@@ -57,17 +57,24 @@ export const isSaved = (item: Pick<Deadline, 'kind' | 'ref'>, saved: Saved): boo
 export const pageOf = (item: Pick<Deadline, 'kind' | 'ref'>): string =>
   item.kind === 'college' ? `/colleges/${item.ref}` : item.kind === 'university' ? `/universities/${item.ref}` : `/scholarships#${item.ref}`;
 
-// The lights the home page shows one after another: for each of the next closing days one place, at most five of
-// them in the US, so the tour goes around the world. Every day and every round picks other colleges.
+// The lights the home page shows one after another: one place for each of the next closing days. It takes the country
+// that was shown least so far and no place twice, so the tour goes around the world. Every day and every round picks others.
 export function tour(deadlines: readonly Deadline[], today: string, round = 0): Deadline[] {
   const turn = Math.floor(utc(today) / DAY) + round;
-  const stops: Deadline[] = [];
-  for (const {items} of byDay(upcoming(deadlines, today))) {
-    const abroad = items.filter(item => item.country !== 'US');
-    const pool = abroad.length ? abroad : stops.filter(stop => stop.country === 'US').length < 5 ? items : [];
-    if (pool.length) stops.push(pool[turn % pool.length]);
-  }
-  return stops.slice(0, 10);
+  const days = byDay(upcoming(deadlines, today));
+  const walk = (mostPerCountry: number): Deadline[] => {
+    const stops: Deadline[] = [];
+    const shown = (item: Deadline) => stops.filter(stop => stop.country === item.country).length;
+    for (const {items} of days) {
+      const fresh = items.filter(item => shown(item) < mostPerCountry && !stops.some(stop => stop.ref === item.ref));
+      const least = Math.min(...fresh.map(shown));
+      const pool = fresh.filter(item => shown(item) === least);
+      if (pool.length) stops.push(pool[turn % pool.length]);
+    }
+    return stops.slice(0, 10);
+  };
+  const stops = walk(2);
+  return stops.length >= 6 ? stops : walk(10); // late in the season few countries are left
 }
 
 const title = (item: Deadline) => `${item.name}: ${item.plan} closes`;

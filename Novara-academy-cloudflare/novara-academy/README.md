@@ -108,7 +108,7 @@ The College Explorer needs a free College Scorecard key.
 The dates are in three files, and `app/all-deadlines.ts` puts them together:
 
 - `app/deadlines-data.ts`: US colleges, from Common App's official list ([requirements grid](https://content.commonapp.org/Files/ReqGrid.pdf), updated December 4, 2026). MIT is from its own page. In August, change `SEASON` and replace the rows with the new list.
-- `app/admissions-data.ts`: the `dates` of the universities checked by hand.
+- `app/admissions-data.ts`: the `dates` of the universities checked by hand. A new university also needs its short name, city and place on the map in `UNIVERSITIES` (`app/all-deadlines.ts`).
 - `app/government-scholarships.ts`: `closes` of each scholarship.
 
 **Do not take closing dates from the Common Data Set.** Its files are a year behind. In December 2026 the regular date was different at 22 of 102 colleges, and at 7 of them the file gave a day after the real one: Georgetown's file says January 10, Georgetown closes on January 1. So `app/season.ts` puts this season's date wherever the site shows a closing date from a file, and marks the old one.
