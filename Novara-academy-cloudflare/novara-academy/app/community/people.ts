@@ -89,15 +89,16 @@ export async function stars(db: D1Database, person: Person): Promise<string[]> {
 export async function star(db: D1Database, person: Person, pages: unknown, on: boolean): Promise<void> {
   const known = (Array.isArray(pages) ? pages : []).filter(isPage).slice(0, MOST_STARS);
   if (!known.length) return;
-  const at = now() * 1000 + (Date.now() % 1000); // two stars in one second keep their order
-  await db.batch(
-    on
-      ? [
-          ...known.map((page, i) => db.prepare('INSERT INTO stars (person, page, place, added) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(person.id, page, placeKey(page), at - i)),
-          db.prepare(`DELETE FROM stars WHERE person = ?1 AND page NOT IN (SELECT page FROM stars WHERE person = ?1 ORDER BY added DESC LIMIT ${MOST_STARS})`).bind(person.id),
-        ]
-      : known.map(page => db.prepare('DELETE FROM stars WHERE person = ? AND page = ?').bind(person.id, page)),
-  );
+  if (!on) {
+    await db.prepare('DELETE FROM stars WHERE person = ? AND page IN (SELECT value FROM json_each(?))').bind(person.id, JSON.stringify(known)).run();
+    return;
+  }
+  // `added` is in milliseconds, so two stars in one second keep their order. json_each counts the rows from 0.
+  await db.batch([
+    db.prepare("INSERT INTO stars (person, page, place, added) SELECT ?1, value ->> 0, value ->> 1, ?2 - key FROM json_each(?3) WHERE true ON CONFLICT DO NOTHING")
+      .bind(person.id, Date.now(), JSON.stringify(known.map(page => [page, placeKey(page)]))),
+    db.prepare(`DELETE FROM stars WHERE person = ?1 AND page NOT IN (SELECT page FROM stars WHERE person = ?1 ORDER BY added DESC LIMIT ${MOST_STARS})`).bind(person.id),
+  ]);
 }
 
 // --- What the header knows -------------------------------------------------------------------------------------
@@ -141,6 +142,7 @@ export const forget = (db: D1Database, id: string, everything = false): D1Prepar
     `UPDATE answers SET status = 'gone', body = '' WHERE author = ?1${everything ? '' : ' AND official = 0'}`,
     `UPDATE posts SET answers = (SELECT count(*) FROM answers a WHERE a.post = posts.id AND a.status = 'ok') WHERE id IN (SELECT post FROM answers WHERE author = ?1)`,
     `UPDATE posts SET status = 'gone', title = '', body = '', link = '' WHERE author = ?1${everything ? '' : ' AND official = 0'}`,
+    "DELETE FROM reports WHERE item IN (SELECT id FROM posts WHERE author = ?1 AND status = 'gone' UNION SELECT id FROM answers WHERE author = ?1 AND status = 'gone')",
   ].map(statement => db.prepare(statement).bind(id));
 
 export async function leave(db: D1Database, person: Person): Promise<void> {

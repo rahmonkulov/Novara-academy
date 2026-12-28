@@ -37,7 +37,7 @@ test('a US university has one community, whichever of its two pages a student is
 
 test('names: letters of any language, and nothing that sounds like a university or like us',()=>{
   for(const name of ['Aziza','Oʻtkir','Гулнора','李明','Ali Baba','sam_07'])assert.equal(rules.nameProblem(name),'',name);
-  for(const name of ['A','a'.repeat(25),'Novara team','CUHK Admissions Official','Harvard University','admin1','<b>x</b>',' x',''])assert.notEqual(rules.nameProblem(name),'',name);
+  for(const name of ['A','a'.repeat(25),'Novara team','CUHK Admissions Official','Harvard University','admin1','Админ','清华大学','<b>x</b>',' x',''])assert.notEqual(rules.nameProblem(name),'',name);
   assert.equal(rules.nameKey('Ali Baba'),rules.nameKey('ali_BABA'));
 });
 
@@ -51,7 +51,7 @@ test('text keeps its lines and loses invisible characters',()=>{
 test('links are found, and nothing but links',()=>{
   assert.deepEqual(plain(rules.pieces('See https://www.cuhk.edu.cn/en/, or (http://x.uz/a?b=1).')),[{text:'See '},{text:'cuhk.edu.cn/en',href:'https://www.cuhk.edu.cn/en/'},{text:', or ('},{text:'x.uz/a?b=1',href:'http://x.uz/a?b=1'},{text:').'}]);
   assert.deepEqual(plain(rules.pieces('javascript:alert(1) https://localhost/x')),[{text:'javascript:alert(1) https://localhost/x'}]);
-  assert.deepEqual(['javascript:alert(1)','ftp://x.uz','https://x.uz','x.uz','https://user:pw@x.uz/'].map(rules.cleanLink),['','','https://x.uz/','','https://user:pw@x.uz/']);
+  assert.deepEqual(['javascript:alert(1)','ftp://x.uz','https://x.uz','x.uz','https://user:pw@x.uz/'].map(rules.cleanLink),['','','https://x.uz/','','']);
   assert.deepEqual(['my t.me/abc','a www.x.uz','see x.uz','IELTS 6.5'].map(rules.hasLink),[true,true,false,false]);
   assert.deepEqual(['write me: a.b@gmail.com','tg @someone','+998 90 123 45 67','IELTS 6.5, SAT 1450, 2026/2027'].map(rules.hasContact),[true,true,true,false]);
 });
@@ -68,7 +68,7 @@ test('a work email belongs to the website of the university',()=>{
   assert.equal(rules.sameUniversity('a@mit.edu','http://web.mit.edu/'),true);
   assert.equal(rules.sameUniversity('a@gmail.com','https://www.cuhk.edu.cn/en'),false);
   assert.equal(rules.sameUniversity('a@evil-cuhk.edu.cn','https://www.cuhk.edu.cn/en'),false);
-  assert.deepEqual(['a@b.uz','a b@c.uz','a@b','@c.uz','a@b.uz\nx'].map(rules.isEmail),[true,false,false,false,false]);
+  assert.deepEqual(['a@b.uz','a b@c.uz','a@b','@c.uz','a@b.uz\nx','a?bcc=x@b.uz'].map(rules.isEmail),[true,false,false,false,false,false]);
   assert.deepEqual(['2027-01-15','2027-02-30','15.01.2027','1999-01-01'].map(rules.parseDay),['2027-01-15','','','']);
   assert.equal(rules.showDay('2027-01-15'),'Friday, January 15, 2027');
 });
@@ -332,6 +332,18 @@ test('three reports hide a post until the owner looks at it',async()=>{
   assert.equal((await others[0].get('me=1')).body,null,'a closed account is signed out');
   assert.equal((await s.signIn(await s.note({sub:'google-bekzod@gmail.com',email:'bekzod@gmail.com'}))).status,403);
   assert.deepEqual([(await s.visitor.get('id='+id)).body.post.answers,(await owner.get('desk=1')).body.reports.length],[0,0]);
+  // Someone who leaves takes the reports about their posts along, so none stays that nobody can decide.
+  await others[1].do('report',{id,reason:'Rude'});assert.equal((await owner.get('me=1')).body.waiting,1);
+  await aziza.do('leave');assert.equal((await owner.get('me=1')).body.waiting,0);
+});
+
+test('the tables are made once, and a new one is added to those that are there',async()=>{
+  const s=await site();await s.visitor.get('tab=new');
+  const names=()=>s.rows("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").map(row=>row.name).sort();const all=names();
+  assert.equal(all.length,25);
+  s.db.sql.exec('DROP TABLE messages');
+  const load=loader({fakes:{'cloudflare:workers':{env:{DATA_DB:s.db}}}});assert.equal((await load('app/api/community/route.ts').GET(new Request('https://novara.test/api/community?tab=new'))).status,200);
+  assert.deepEqual(names(),all);
 });
 
 // --- Universities -----------------------------------------------------------------------------------------------

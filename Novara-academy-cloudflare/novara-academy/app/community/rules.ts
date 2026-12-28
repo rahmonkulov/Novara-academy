@@ -63,7 +63,8 @@ export const cleanLine = (value: unknown): string => cleanText(value).replace(/\
 export function cleanLink(value: unknown): string {
   try {
     const url = new URL(cleanLine(value));
-    return /^https?:$/.test(url.protocol) && parseHost(url.hostname) && url.href.length <= 500 ? url.href : '';
+    // "https://cuhk.edu.cn@evil.example" only looks like the site of a university.
+    return /^https?:$/.test(url.protocol) && !url.username && !url.password && parseHost(url.hostname) && url.href.length <= 500 ? url.href : '';
   } catch {
     return '';
   }
@@ -91,7 +92,7 @@ export const hasContact = (text: string): boolean => /[\w.+-]+@[\w-]+\.[a-z]{2,}
 
 // Names. Everyone chooses one; a name that sounds like a university or like us could fool others.
 const NAME = /^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N} ._'’-]*[\p{L}\p{M}\p{N}])?$/u;
-const KEPT = /novara|admin|moderator|official|support|universit|университет|college|institut|deleted/i;
+const KEPT = /novara|admin|moderator|official|support|universit|college|institut|deleted|админ|модератор|университет|институт|大学|学院|官方/i;
 export function nameProblem(name: string): string {
   const letters = [...name].length;
   if (letters < 2 || letters > 24) return 'A name has 2 to 24 letters.';
@@ -116,7 +117,7 @@ export function ago(then: number, now: number): string {
   return new Date(then * 1000).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
 }
 
-export const isEmail = (value: string): boolean => value.length <= LIMITS.email && /^[^\s@<>"']+@[^\s@]+$/.test(value) && Boolean(parseHost(value.split('@')[1].toLowerCase()));
+export const isEmail = (value: string): boolean => value.length <= LIMITS.email && /^[a-z0-9._%+'-]+@[^\s@]+$/i.test(value) && Boolean(parseHost(value.split('@')[1].toLowerCase()));
 // 'office@admissions.cuhk.edu.cn' belongs to 'https://www.cuhk.edu.cn/en'.
 export function sameUniversity(email: string, website: string | null | undefined): boolean {
   const [mail, site] = [parseHost(email.split('@')[1]?.toLowerCase()), hostOf(website)];

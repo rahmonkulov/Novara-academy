@@ -11,11 +11,16 @@ export class Refusal extends Error {
 export const now = (): number => Math.floor(Date.now() / 1000);
 
 const STATEMENTS = schema.replace(/--.*$/gm, '').split(';').map(statement => statement.trim()).filter(Boolean);
+const nameOf = (statement: string) => /IF NOT EXISTS (\w+)/.exec(statement)![1];
 let made = false;
-// Creates the tables that are missing, once for each running copy of the site. Two visitors at the same moment both
-// do it, which is harmless: a request of Cloudflare must not wait for the work of another one.
+// Creates the tables and indexes that are missing, once for each running copy of the site. Two visitors at the same
+// moment both do it, which is harmless: a request of Cloudflare must not wait for the work of another one.
 export async function ready(db: D1Database): Promise<D1Database> {
-  if (!made) await db.batch(STATEMENTS.map(statement => db.prepare(statement)));
+  if (made) return db;
+  const {results} = await db.prepare('SELECT name FROM sqlite_master WHERE name IN (SELECT value FROM json_each(?))').bind(JSON.stringify(STATEMENTS.map(nameOf))).all<{name: string}>();
+  const there = new Set(results.map(row => row.name));
+  const missing = STATEMENTS.filter(statement => !there.has(nameOf(statement)));
+  if (missing.length) await db.batch(missing.map(statement => db.prepare(statement)));
   made = true;
   return db;
 }

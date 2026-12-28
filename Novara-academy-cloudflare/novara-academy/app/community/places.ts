@@ -29,14 +29,16 @@ async function lookUp(key: string): Promise<Place> {
 const readPlace = (db: D1Database, key: string) =>
   db.prepare('SELECT id AS key, name, sign, country, website FROM places WHERE id = ?').bind(key).first<Place>();
 
-// A university, which is kept the first time someone writes about it.
-export async function placeOf(db: D1Database, key: string): Promise<Place> {
-  const known = await readPlace(db, key);
-  if (known) return known;
-  const place = await lookUp(key).catch(error => {
+export const findPlace = async (db: D1Database, key: string): Promise<Place> =>
+  (await readPlace(db, key)) ??
+  lookUp(key).catch(error => {
     if (error instanceof UpstreamError && error.status === 404) throw new Refusal('We could not find that university.', 404);
     throw new Refusal('We could not look up this university right now. Please try again in a minute.', 503);
   });
+
+// A university that someone writes about or asks for. The first time it is kept, for the lists of posts.
+export async function placeOf(db: D1Database, key: string): Promise<Place> {
+  const place = await findPlace(db, key);
   await db.prepare('INSERT INTO places (id, name, sign, country, website) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(key, place.name, place.sign, place.country, place.website).run();
   return place;
 }

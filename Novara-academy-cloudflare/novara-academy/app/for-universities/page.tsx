@@ -1,6 +1,6 @@
 import type {Metadata} from 'next';
 import {BRAND} from '../brand';
-import {placeOf} from '../community/places';
+import {findPlace} from '../community/places';
 import {placeKey} from '../community/rules';
 import {visit} from '../community/visit';
 import {SiteFooter} from '../site-footer';
@@ -24,7 +24,7 @@ const QUESTIONS: [string, string][] = [
 
 export default async function ForUniversities({searchParams}: {searchParams: Promise<Record<string, string | string[] | undefined>>}) {
   const key = placeKey((await searchParams).place);
-  const place = key ? await visit(db => placeOf(db, key)) : null;
+  const place = key ? await visit(db => findPlace(db, key)) : null;
   return (
     <div className="home">
       <SiteHeader night />
