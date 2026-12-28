@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {Globe2, GraduationCap, Search, X} from 'lucide-react';
 import {PLACES} from './explorer-lib';
 import {loadJson} from './load-json';
+import {showQs} from './qs-credit';
 import {WORLD_DATA_VERSION, cleanWorldSearch, type WorldUniversity} from './world-lib';
 
 // The search box of the home page. Universities we know well and countries appear while the student types; the
@@ -61,7 +62,7 @@ export function UniversitySearch({known}: {known: readonly Known[]}) {
     const names = new Set(known.flatMap(item => [plain(item.name), plain(item.aka)]));
     const far = (q.length >= 3 && world.q && q.toLowerCase().startsWith(world.q.toLowerCase()) ? world.list : [])
       .filter(item => !names.has(plain(item.name)) && (q === world.q || plain(item.name).includes(plain(q))))
-      .map((item): Option => ({href: `/universities/${item.id}`, name: item.name, place: [...new Set([item.city, item.country].filter(Boolean))].join(', '), icon: 'university'}));
+      .map((item): Option => ({href: `/universities/${item.id}`, name: item.name, place: [...new Set([item.city, item.country].filter(Boolean))].join(', '), note: item.qs ? `QS ${showQs(item.qs)}` : undefined, icon: 'university'}));
     return [...near, ...far].slice(0, 8);
   }, [known, q, world]);
   useEffect(() => setAt(-1), [q]);

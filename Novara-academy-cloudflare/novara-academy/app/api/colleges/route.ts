@@ -69,12 +69,13 @@ export async function GET(req: Request) {
       return respond(body);
     }
     const query = parseListQuery(params);
+    if (query.sort === 'qs') {
+      // One answer has all pages of this list, so the next page is there at once.
+      const all = JSON.parse(await cached(`v${DATA_VERSION}:qs:${JSON.stringify({...query, page: 0})}`, async () => JSON.stringify((await qsList(query, apiKey)).map(withRank)))) as College[];
+      const start = query.page * PER_PAGE;
+      return respond(JSON.stringify({total: all.length, page: query.page, perPage: PER_PAGE, results: all.slice(start, start + PER_PAGE)}));
+    }
     const body = await cached(`v${DATA_VERSION}:list:${JSON.stringify(query)}`, async () => {
-      if (query.sort === 'qs') {
-        const colleges = await qsList(query, apiKey);
-        const start = query.page * PER_PAGE;
-        return JSON.stringify({total: colleges.length, page: query.page, perPage: PER_PAGE, results: colleges.slice(start, start + PER_PAGE).map(withRank)});
-      }
       const data = await fetchJson<ScorecardResponse>(buildListUrl(query, apiKey));
       return JSON.stringify({total: totalOf(data), page: query.page, perPage: PER_PAGE, results: rowsOf(data).map(toCollege).map(withRank)});
     });

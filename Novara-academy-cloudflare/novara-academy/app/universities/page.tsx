@@ -24,7 +24,7 @@ function describe(data: ListResponse, query: WorldQuery, where: string): string 
   if (query.sort !== 'qs') return `${data.total > 9999 ? `${formatCompact(data.total)} universities` : count(data.total)}${query.sort === 'impact' && !query.q ? `, ranked by research citations in ${where}` : ''}`;
   const {ranked = 0, found = data.total, total} = data;
   if (query.q) return `${found > total ? `The ${total} most cited of ${count(found)}` : count(total)}${ranked ? ', first those that QS ranks' : ''}`;
-  if (!query.country) return `${count(total)} in the ${QS.name}`;
+  if (!query.country) return `${count(total)}, in the order of the ${QS.name}`;
   return ranked ? `${count(total)}. QS ranks ${ranked === total ? 'all of them' : ranked}${ranked < total ? '; the others follow by research' : ''}` : `${count(total)}. QS ranks none of them, so the most cited come first`;
 }
 const readQuery = (params: URLSearchParams): WorldQuery => ({...parseWorldQuery(params), ids: []});
