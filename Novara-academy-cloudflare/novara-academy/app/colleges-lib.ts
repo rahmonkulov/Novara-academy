@@ -1,10 +1,11 @@
 // College Explorer helpers. Pure functions only (no network, no browser storage),
 // so the API route, both pages and the tests share exactly the same rules.
 // Data source: U.S. Department of Education College Scorecard API, latest available values.
+import type {LeidenRanks} from './leiden-fields';
 
 export const SCORECARD_URL = 'https://api.data.gov/ed/collegescorecard/v1/schools';
 // Bump when filter rules or the response shape change, so cached answers from older versions are not reused.
-export const DATA_VERSION = 4;
+export const DATA_VERSION = 5;
 export const PER_PAGE = 24;
 export const MAX_PAGE = 199;
 // Very small institutions (mostly single-subject religious schools) are hidden unless the student searches by name.
@@ -45,10 +46,13 @@ export const CONTROLS: Record<string, Option> = {
 };
 
 // Curated lists. Ivy League IDs checked against College Scorecard (November 2026).
+// "Baccalaureate Colleges: Arts & Sciences Focus" in the Carnegie Classification: what the US calls liberal arts colleges.
+export const ARTS_KIND = '21';
 export const IVY_LEAGUE_IDS = [166027, 130794, 186131, 190150, 215062, 217156, 182670, 190415];
 export const MAX_IDS = 60;
 export const LISTS: Record<string, Option> = {
   ivy: { label: 'Ivy League', value: 'ivy' },
+  arts: { label: 'Liberal arts', value: 'arts' },
   saved: { label: 'My list', value: 'saved' },
 };
 
@@ -60,6 +64,13 @@ export const SORTS: Record<string, Option> = {
   largest: { label: 'Largest first', value: 'latest.student.size:desc' },
   name: { label: 'Name (A–Z)', value: 'school.name:asc' },
 };
+// The liberal arts colleges have an order of their own (liberal-arts.ts) in place of the QS one, which leaves them out.
+export const ARTS_SORTS: Record<string, Option> = {
+  arts: { label: 'Our liberal arts ranking', value: '' },
+  ...Object.fromEntries(Object.entries(SORTS).filter(([key]) => key !== 'qs')),
+};
+export const sortsOf = (list: string): Record<string, Option> => (list === 'arts' ? ARTS_SORTS : SORTS);
+export const defaultSort = (list: string): string => (list === 'arts' ? 'arts' : DEFAULT_SORT);
 
 // Field names checked against a live API response (November 2026).
 const F = {
@@ -87,7 +98,7 @@ const F = {
   earnings: 'latest.earnings.10_yrs_after_entry.median',
 } as const;
 
-const LIST_FIELDS = [F.id, F.name, F.city, F.state, F.ownership, F.admitRate, F.satReading25, F.satReading75, F.satMath25, F.satMath75, F.size, F.intlShare];
+const LIST_FIELDS = [F.id, F.name, F.city, F.state, F.ownership, F.website, F.admitRate, F.satReading25, F.satReading75, F.satMath25, F.satMath75, F.size, F.intlShare];
 const DETAIL_FIELDS = Object.values(F);
 
 export type ListQuery = { q: string; state: string; sel: string; size: string; control: string; sort: string; page: number; list: string; ids: number[] };
@@ -103,15 +114,16 @@ export function cleanSearch(value: string | null): string {
 export function parseListQuery(params: URLSearchParams): ListQuery {
   const state = (params.get('state') || '').toUpperCase();
   const page = Number.parseInt(params.get('page') || '0', 10);
+  const list = known(params.get('list'), LISTS);
   return {
     q: cleanSearch(params.get('q')),
     state: STATES.some(([code]) => code === state) ? state : '',
     sel: known(params.get('sel'), SELECTIVITY),
     size: known(params.get('size'), SIZES),
     control: known(params.get('control'), CONTROLS),
-    sort: known(params.get('sort'), SORTS) || DEFAULT_SORT,
+    sort: known(params.get('sort'), sortsOf(list)) || defaultSort(list),
     page: Number.isFinite(page) ? Math.min(Math.max(page, 0), MAX_PAGE) : 0,
-    list: known(params.get('list'), LISTS),
+    list,
     ids: parseIds(params.get('ids')),
   };
 }
@@ -128,7 +140,7 @@ export function queryToSearch(query: ListQuery): string {
   if (query.sel) params.set('sel', query.sel);
   if (query.size) params.set('size', query.size);
   if (query.control) params.set('control', query.control);
-  if (query.sort && query.sort !== DEFAULT_SORT) params.set('sort', query.sort);
+  if (query.sort && query.sort !== defaultSort(query.list)) params.set('sort', query.sort);
   if (query.page) params.set('page', String(query.page));
   if (query.list) params.set('list', query.list);
   return params.toString();
@@ -137,7 +149,7 @@ export function queryToSearch(query: ListQuery): string {
 // The API request: page filters plus the college IDs behind a curated list or the student's saved list.
 export function apiSearch(query: ListQuery, savedIds: number[]): string {
   const params = new URLSearchParams(queryToSearch(query));
-  params.delete('list');
+  if (query.list !== 'arts') params.delete('list');
   if (query.list === 'ivy') params.set('ids', IVY_LEAGUE_IDS.join(','));
   if (query.list === 'saved') params.set('ids', savedIds.slice(0, MAX_IDS).join(','));
   return params.toString();
@@ -207,6 +219,7 @@ export function buildListUrl(query: ListQuery, apiKey: string, perPage = PER_PAG
   else if (!query.q) params.set(`${F.size}__range`, `${MIN_UNDERGRADS}..2000000`);
   if (query.state) params.set('school.state', query.state);
   if (query.q) params.set('school.name', query.q);
+  if (query.list === 'arts') params.set('school.carnegie_basic', ARTS_KIND);
   return `${SCORECARD_URL}?${params}`;
 }
 
@@ -243,15 +256,17 @@ export type College = {
   city: string;
   state: string;
   ownership: number | null;
+  website: string | null;
   admitRate: number | null;
   sat: SatParts;
   size: number | null;
   intlShare: number | null;
-  qs?: string | null; // its place in the QS ranking, added by the route
+  // Added by the route:
+  qs?: string | null; // its place in the QS ranking
+  arts?: {place: number | null; of: number; graduate: number | null; earn: number | null} | null; // a liberal arts college: its place among them
 };
 
 export type CollegeDetail = College & {
-  website: string | null;
   priceCalculator: string | null;
   act25: number | null;
   act75: number | null;
@@ -261,6 +276,7 @@ export type CollegeDetail = College & {
   tuitionOutOfState: number | null;
   gradRate: number | null;
   earnings: number | null;
+  fields?: LeidenRanks | null; // its places in the Leiden Ranking, added by the route
 };
 
 export function toCollege(row: Row): College {
@@ -270,6 +286,7 @@ export function toCollege(row: Row): College {
     city: text(row[F.city]),
     state: text(row[F.state]),
     ownership: num(row[F.ownership]),
+    website: safeUrl(row[F.website]),
     admitRate: num(row[F.admitRate]),
     sat: {
       reading25: num(row[F.satReading25]),
@@ -285,7 +302,6 @@ export function toCollege(row: Row): College {
 export function toDetail(row: Row): CollegeDetail {
   return {
     ...toCollege(row),
-    website: safeUrl(row[F.website]),
     priceCalculator: safeUrl(row[F.priceCalculator]),
     act25: num(row[F.act25]),
     act75: num(row[F.act75]),

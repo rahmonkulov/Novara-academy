@@ -6,12 +6,14 @@ import manifest from '../../cds-data/manifest.json';
 import type {Season} from '../../season';
 import {CollegeSeason} from '../../season-dates';
 import {SaveButton, useSaved} from '../../site-chrome';
+import {initials} from '../../initials';
 import {SiteFooter} from '../../site-footer';
 import {SiteHeader} from '../../site-header';
+import {SiteIcon} from '../../site-icon';
 import {loadJson} from '../../load-json';
 import {CollegeCds} from '../../cds-view';
 import {CollegeRanks} from '../../how-it-ranks';
-import {QsBadge, QsCredit} from '../../qs-credit';
+import {ArtsBadge, LeidenCredit, QsBadge, QsCredit} from '../../qs-credit';
 import {
   DATA_VERSION, IVY_LEAGUE_IDS, OWNERSHIP_LABEL, TEST_POLICY_LABEL, chanceFor, formatCount, formatMoney, formatPercent, formatRate, formatSatRange, formatShare,
   parseSat, type CollegeDetail,
@@ -85,8 +87,11 @@ export function CollegePage({id, season, today}: {id: number | null; season: Sea
         ) : (
           <>
             <section className="cx-detail-head">
-              <h1>{college.name}</h1>
-              <p className="cx-where">{place}{ownership ? `. ${ownership}` : ''}{IVY_LEAGUE_IDS.includes(college.id) ? '. Ivy League' : ''} {college.qs && <a className="qs-link" href="#ranks"><QsBadge rank={college.qs} /></a>}</p>
+              <div className="cx-name">
+                <SiteIcon website={college.website} text={initials(college.name)} />
+                <h1>{college.name}</h1>
+              </div>
+              <p className="cx-where">{place}{ownership ? `. ${ownership}` : ''}{IVY_LEAGUE_IDS.includes(college.id) ? '. Ivy League' : ''} {(college.qs || college.arts?.place) && <a className="qs-link" href="#ranks"><ArtsBadge place={college.arts?.place} /> <QsBadge rank={college.qs} /></a>}</p>
               <div className="cx-links">
                 <SaveButton saved={saved.colleges.includes(college.id)} onToggle={() => toggleCollege(college.id)} />
                 {college.website && <a className="secondary" href={college.website} target="_blank" rel="noopener noreferrer">Official website <ExternalLink size={16} /></a>}
@@ -130,13 +135,13 @@ export function CollegePage({id, season, today}: {id: number | null; season: Sea
               </aside>
             </section>
 
-            <CollegeRanks id={college.id} name={college.name} qs={college.qs ?? null} />
+            <CollegeRanks id={college.id} name={college.name} qs={college.qs ?? null} arts={college.arts} fields={college.fields ?? null} />
 
             <CollegeCds id={college.id} name={college.name} />
 
             <div className="prototype-note cx-source">
               <Info size={18} />
-              <p>Data at the top of this page: <strong>U.S. Department of Education College Scorecard</strong>, latest figures available. The SAT middle 50% adds the two section ranges. Median earnings cover students who received US federal aid. The Common Data Set part comes from the college itself and is often a year or two newer, so the numbers can differ. The ranks in the US compare four-year colleges with at least 300 undergraduates. <QsCredit /></p>
+              <p>Data at the top of this page: <strong>U.S. Department of Education College Scorecard</strong>, latest figures available. The SAT middle 50% adds the two section ranges. Median earnings cover students who received US federal aid. The Common Data Set part comes from the college itself and is often a year or two newer, so the numbers can differ. The ranks in the US compare four-year colleges with at least 300 undergraduates. <QsCredit /> <LeidenCredit /></p>
             </div>
           </>
         )}

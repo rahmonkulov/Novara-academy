@@ -6,7 +6,7 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
 const html=(body,url)=>{const res=new Response(`<html><body>${body}</body></html>`,{status:200,headers:{'Content-Type':'text/html'}});Object.defineProperty(res,'url',{value:url});return res};
 const colleges=load('app/colleges-lib.ts');
-const world=load('app/world-lib.ts',{'/colleges-lib':colleges});
+const world=load('app/world-lib.ts',{'/colleges-lib':colleges,'/leiden-fields':load('app/leiden-fields.ts')});
 const data=load('app/admissions-data.ts');
 const ai=load('app/admissions-ai.ts');
 

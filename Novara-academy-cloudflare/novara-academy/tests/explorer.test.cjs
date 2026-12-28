@@ -2,7 +2,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const ts=require('typescript');
 function load(file,deps={}){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,URL,URLSearchParams,Intl,require:name=>{const hit=Object.keys(deps).find(key=>name.endsWith(key));if(!hit)throw new Error('Unexpected import '+name);return deps[hit]}});return exports}
 const colleges=load('app/colleges-lib.ts');
-const world=load('app/world-lib.ts',{'/colleges-lib':colleges});
+const world=load('app/world-lib.ts',{'/colleges-lib':colleges,'/leiden-fields':load('app/leiden-fields.ts')});
 const menu=load('app/explorer-lib.ts',{'/colleges-lib':colleges,'/world-lib':world});
 const paramsOf=href=>new URL(href,'https://novara.test').searchParams;
 

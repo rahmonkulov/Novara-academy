@@ -1,0 +1,74 @@
+{
+"all":[
+{"name":"Massachusetts Institute of Technology","country":"US","share":23.0,"href":"/colleges/166683","website":"https://web.mit.edu/"},
+{"name":"Princeton University","country":"US","share":21.1,"href":"/colleges/186131","website":"https://www.princeton.edu/"},
+{"name":"Westlake University","country":"CN","share":20.6,"href":"/universities/I3133055985","website":"https://westlake.edu.cn"},
+{"name":"Chengdu University of Traditional Chinese Medicine","country":"CN","share":20.2,"href":"/universities/I53411278","website":"http://www.cdutcm.edu.cn/"},
+{"name":"Hong Kong Polytechnic University","country":"HK","share":19.7,"href":"/universities/I14243506","website":"https://www.polyu.edu.hk/"},
+{"name":"Stanford University","country":"US","share":19.3,"href":"/colleges/243744","website":"https://www.stanford.edu/"},
+{"name":"Nanyang Technological University","country":"SG","share":19.2,"href":"/universities/I172675005","website":"https://www.ntu.edu.sg"},
+{"name":"King Abdullah University of Science and Technology","country":"SA","share":19.0,"href":"/universities/I71920554","website":"https://www.kaust.edu.sa"},
+{"name":"California Institute of Technology","country":"US","share":19.0,"href":"/colleges/110404","website":"https://www.caltech.edu/"},
+{"name":"City University of Hong Kong","country":"HK","share":18.9,"href":"/universities/I168719708","website":"https://www.cityu.edu.hk"}
+],
+"math":[
+{"name":"Nanyang Technological University","country":"SG","share":23.2,"href":"/universities/I172675005","website":"https://www.ntu.edu.sg"},
+{"name":"Swinburne University of Technology","country":"AU","share":22.8,"href":"/universities/I57093077","website":"https://www.swinburne.edu.au/"},
+{"name":"Massachusetts Institute of Technology","country":"US","share":20.6,"href":"/colleges/166683","website":"https://web.mit.edu/"},
+{"name":"Qatar University","country":"QA","share":20.0,"href":"/universities/I60342839","website":"https://www.qu.edu.qa/"},
+{"name":"Princeton University","country":"US","share":20.0,"href":"/colleges/186131","website":"https://www.princeton.edu/"},
+{"name":"California Institute of Technology","country":"US","share":19.9,"href":"/colleges/110404","website":"https://www.caltech.edu/"},
+{"name":"University of Adelaide","country":"AU","share":19.4,"href":"/universities/I5681781","website":"https://www.adelaide.edu.au"},
+{"name":"Stanford University","country":"US","share":19.3,"href":"/colleges/243744","website":"https://www.stanford.edu/"},
+{"name":"Hunan University of Technology","country":"CN","share":19.3,"href":"/universities/I49934816","website":"http://www.hut.edu.cn/"},
+{"name":"Hong Kong Polytechnic University","country":"HK","share":19.3,"href":"/universities/I14243506","website":"https://www.polyu.edu.hk/"}
+],
+"physical":[
+{"name":"Harvard University","country":"US","share":22.8,"href":"/colleges/166027","website":"https://www.harvard.edu/"},
+{"name":"Stanford University","country":"US","share":22.6,"href":"/colleges/243744","website":"https://www.stanford.edu/"},
+{"name":"Northeast Agricultural University","country":"CN","share":22.3,"href":"/universities/I169572211","website":"https://www.neau.edu.cn"},
+{"name":"Hong Kong Polytechnic University","country":"HK","share":22.3,"href":"/universities/I14243506","website":"https://www.polyu.edu.hk/"},
+{"name":"City University of Hong Kong","country":"HK","share":21.9,"href":"/universities/I168719708","website":"https://www.cityu.edu.hk"},
+{"name":"Massachusetts Institute of Technology","country":"US","share":21.6,"href":"/colleges/166683","website":"https://web.mit.edu/"},
+{"name":"Rice University","country":"US","share":21.5,"href":"/colleges/227757","website":"https://www.rice.edu/"},
+{"name":"King Abdullah University of Science and Technology","country":"SA","share":21.2,"href":"/universities/I71920554","website":"https://www.kaust.edu.sa"},
+{"name":"Princeton University","country":"US","share":21.1,"href":"/colleges/186131","website":"https://www.princeton.edu/"},
+{"name":"National University of Singapore","country":"SG","share":21.0,"href":"/universities/I165932596","website":"https://www.nus.edu.sg/"}
+],
+"health":[
+{"name":"Rockefeller University","country":"US","share":29.2,"href":"/colleges/195049","website":"https://www.rockefeller.edu/"},
+{"name":"Massachusetts Institute of Technology","country":"US","share":28.0,"href":"/colleges/166683","website":"https://web.mit.edu/"},
+{"name":"Princeton University","country":"US","share":23.8,"href":"/colleges/186131","website":"https://www.princeton.edu/"},
+{"name":"California Institute of Technology","country":"US","share":21.9,"href":"/colleges/110404","website":"https://www.caltech.edu/"},
+{"name":"Weizmann Institute of Science","country":"IL","share":20.9,"href":"/universities/I53964585","website":"https://www.weizmann.ac.il"},
+{"name":"Ecole Polytechnique Fédérale de Lausanne","country":"CH","share":20.1,"href":"/universities/I5124864","website":"https://www.epfl.ch/"},
+{"name":"The Institute of Cancer Research","country":"GB","share":19.4,"href":"/universities/I142947616","website":"http://www.icr.ac.uk/"},
+{"name":"University of Macau","country":"MO","share":19.4,"href":"/universities/I204512498","website":"https://www.um.edu.mo"},
+{"name":"ETH Zürich","country":"CH","share":19.3,"href":"/universities/I35440088","website":"https://ethz.ch"},
+{"name":"Imperial College London","country":"GB","share":19.2,"href":"/universities/I47508984","website":"https://www.imperial.ac.uk"}
+],
+"social":[
+{"name":"Massachusetts Institute of Technology","country":"US","share":22.0,"href":"/colleges/166683","website":"https://web.mit.edu/"},
+{"name":"ETH Zürich","country":"CH","share":21.2,"href":"/universities/I35440088","website":"https://ethz.ch"},
+{"name":"Zhejiang Gongshang University","country":"CN","share":20.9,"href":"/universities/I75059550","website":"http://www.zjgsu.edu.cn"},
+{"name":"Princeton University","country":"US","share":20.3,"href":"/colleges/186131","website":"https://www.princeton.edu/"},
+{"name":"Central South University","country":"CN","share":19.5,"href":"/universities/I139660479","website":"https://www.csu.edu.cn"},
+{"name":"Qingdao University","country":"CN","share":19.0,"href":"/universities/I108688024","website":"https://www.qdu.edu.cn"},
+{"name":"European University Institute","country":"IT","share":19.0,"href":"/universities/I874792244","website":"https://www.eui.eu/home"},
+{"name":"Stanford University","country":"US","share":18.8,"href":"/colleges/243744","website":"https://www.stanford.edu/"},
+{"name":"Education University of Hong Kong","country":"HK","share":18.6,"href":"/universities/I4210086892","website":"https://www.eduhk.hk/"},
+{"name":"Hong Kong Polytechnic University","country":"HK","share":18.6,"href":"/universities/I14243506","website":"https://www.polyu.edu.hk/"}
+],
+"life":[
+{"name":"Stanford University","country":"US","share":22.1,"href":"/colleges/243744","website":"https://www.stanford.edu/"},
+{"name":"Jiangsu University","country":"CN","share":22.0,"href":"/universities/I115592961","website":"https://www.ujs.edu.cn"},
+{"name":"Hunan University","country":"CN","share":21.8,"href":"/universities/I16609230","website":"https://www.hnu.edu.cn"},
+{"name":"Yale University","country":"US","share":21.2,"href":"/colleges/130794","website":"https://www.yale.edu/"},
+{"name":"Hong Kong Polytechnic University","country":"HK","share":21.1,"href":"/universities/I14243506","website":"https://www.polyu.edu.hk/"},
+{"name":"Harvard University","country":"US","share":20.8,"href":"/colleges/166027","website":"https://www.harvard.edu/"},
+{"name":"Princeton University","country":"US","share":20.6,"href":"/colleges/186131","website":"https://www.princeton.edu/"},
+{"name":"China Agricultural University","country":"CN","share":20.4,"href":"/universities/I52158045","website":"https://en.cau.edu.cn/"},
+{"name":"ETH Zürich","country":"CH","share":20.4,"href":"/universities/I35440088","website":"https://ethz.ch"},
+{"name":"Northeast Agricultural University","country":"CN","share":20.1,"href":"/universities/I169572211","website":"https://www.neau.edu.cn"}
+]
+}

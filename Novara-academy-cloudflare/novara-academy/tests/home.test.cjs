@@ -4,7 +4,7 @@ const {homeFacts}=require('../scripts/home-facts.cjs');
 function load(file,deps={}){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,URL,URLSearchParams,Intl,require:name=>{const hit=Object.keys(deps).find(key=>name.endsWith(key));if(hit)return deps[hit];if(/^react|^next|^lucide/.test(name))return {};throw new Error('Unexpected import '+name)}});return exports}
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 const colleges=load('app/colleges-lib.ts');
-const world=load('app/world-lib.ts',{'/colleges-lib':colleges});
+const world=load('app/world-lib.ts',{'/colleges-lib':colleges,'/leiden-fields':load('app/leiden-fields.ts')});
 const menu=load('app/explorer-lib.ts',{'/colleges-lib':colleges,'/world-lib':world});
 const search=load('app/university-search.tsx',{'/qs-credit':{},'/explorer-lib':menu,'/load-json':{},'/world-lib':world});
 const sky=load('app/home/night-sky.ts');

@@ -40,6 +40,18 @@ export function standingOf(rows: readonly StandingRow[], ids: readonly number[])
   });
 }
 
+// One order from all three numbers: the average of a college's places among the others. Every college that reports all
+// three has a place, and equal averages share it.
+export type Overall = {id: number; name: string; place: number} & Record<Measure, Place>;
+export function overall(rows: readonly StandingRow[]): Overall[] {
+  const full = rows.filter(row => MEASURE_KEYS.every(key => row[COLUMN[key]] != null));
+  const scored = full.map(row => {
+    const places = Object.fromEntries(MEASURE_KEYS.map(key => [key, placeOf(full, row, key)!])) as Record<Measure, Place>;
+    return {id: row[0], name: row[1], ...places, sum: MEASURE_KEYS.reduce((sum, key) => sum + places[key].place, 0)};
+  }).sort((a, b) => a.sum - b.sum || a.name.localeCompare(b.name));
+  return scored.map(({sum, ...college}) => ({...college, place: 1 + scored.findIndex(other => other.sum === sum)}));
+}
+
 // 1 → '1st', 12 → '12th', 1022 → '1,022nd'
 export function ordinal(n: number): string {
   const [ten, one] = [n % 100, n % 10];

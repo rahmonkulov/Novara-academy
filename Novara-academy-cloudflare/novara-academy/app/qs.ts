@@ -3,8 +3,9 @@
 // ranking as it is, with its name and a link, as long as the site does not earn money with it: see qs-credit.tsx.
 // Each line has the university's record in ROR, the register that OpenAlex uses too, and US ones their College
 // Scorecard ID. Matched by name and country, and the unclear ones by hand (December 28, 2026).
+import {countriesOf, type Where} from './continents';
 import table from './rankings-data/qs-2027.json';
-import {REGIONS} from './world-lib';
+import type {Order} from './world-order';
 
 export type QsLine = {rank: string; ror: string; country: string; college: number; name: string};
 
@@ -35,19 +36,10 @@ export const qsOrderOfCollege = (id: number): number => byCollege.get(id) ?? Inf
 export const qsRank = (ror: unknown): string | null => QS_LINES[qsOrder(ror)]?.rank ?? null;
 export const qsRankOfCollege = (id: number): string | null => QS_LINES[qsOrderOfCollege(id)]?.rank ?? null;
 
-// Which countries belong to a continent, as OpenAlex sees it (only the countries of the table).
-const CONTINENTS: Record<string, string> = {
-  asia: 'AE AM AZ BD BH BN CN CY GE HK ID IL IN IQ IR JO JP KG KR KW KZ LB LK MO MY OM PH PK PS QA SA SG SY TH TR TW UZ VN',
-  europe: 'AT BA BE BG BY CH CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LT LU LV MT NL NO PL PT RO RS RU SE SI SK UA',
-  north_america: 'CA CR CU DO GT HN MX PA PR US',
-  south_america: 'AR BR CL CO EC PE PY UY VE',
-  africa: 'EG ET GH KE MA NG SD TN TZ UG ZA',
-  oceania: 'AU NZ',
-};
-
 // The part of the table for a country, a region or the whole world, best first.
-export function qsLines({country, region}: {country: string; region: string}): QsLine[] {
-  const [kind, value] = region ? REGIONS[region].value.split(':') : [];
-  const countries = country ? [country] : !region ? null : kind === 'continent' ? CONTINENTS[value].split(' ') : value.split('|');
+export function qsLines(where: Where): QsLine[] {
+  const countries = countriesOf(where);
   return QS_LINES.filter(line => line.ror && (!countries || countries.includes(line.country)));
 }
+
+export const QS_ORDER: Order = {lines: qsLines, at: qsOrder};

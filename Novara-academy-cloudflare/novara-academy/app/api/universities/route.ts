@@ -3,12 +3,13 @@ import {
   WORLD_DATA_VERSION, WORLD_PER_PAGE, buildCountriesUrl, buildRankUrl, buildWorldDetailUrl, buildWorldListUrl, parseWorldId,
   parseWorldQuery, toCountries, toWorldDetail, toWorldUniversity,
 } from '../../world-lib';
-import {qsRank} from '../../qs';
-import {qsPage} from '../../world-qs';
+import {leidenOrder, leidenPlace, leidenRanks} from '../../leiden';
+import {QS_ORDER, qsRank} from '../../qs';
+import {orderedPage} from '../../world-order';
 import {UpstreamError, cached, fail, fetchJson, respond, upstreamFailure} from '../../server-cache';
 
-// GET /api/universities?q=&country=&region=&sort=&page=&ids=  → a page of universities worldwide, in the QS order or by research
-// GET /api/universities?id=I200769079                         → one university, with its rank by citations
+// GET /api/universities?q=&country=&region=&sort=&field=&page=&ids=  → a page of universities worldwide, by QS, Leiden or research
+// GET /api/universities?id=I200769079                         → one university, with its ranks
 // GET /api/universities?countries=1                           → countries that have universities
 // Data comes from OpenAlex (open data, CC0). Set the runtime Secret OPENALEX_API_KEY (free at
 // openalex.org/settings/api): without it, list and rank requests share a tiny daily budget per IP address
@@ -49,7 +50,7 @@ export async function GET(req: Request) {
       if (!id) return fail('We could not find that university.', 400);
       const detail = await cached(`${v}:detail:${id}`, async () => {
         const row = await fetchJson<Record<string, unknown>>(buildWorldDetailUrl(id), authHeaders());
-        return JSON.stringify({...toWorldDetail(row), qs: qsRank(row.ror)});
+        return JSON.stringify({...toWorldDetail(row), qs: qsRank(row.ror), fields: leidenRanks(row.ror)});
       });
       const university = JSON.parse(detail) as ReturnType<typeof toWorldDetail>;
       const citations = university.citations ?? 0;
@@ -66,9 +67,11 @@ export async function GET(req: Request) {
     }
     const query = parseWorldQuery(params);
     const body = await cached(`${v}:list:${JSON.stringify(query)}`, async () => {
-      if (query.sort === 'qs' && !query.ids.length) {
-        const {rows, ...counts} = await qsPage(query, url => fetchJson<ListResponse>(url, authHeaders()));
-        return JSON.stringify({...counts, page: query.page, perPage: WORLD_PER_PAGE, results: rows.map(withRank)});
+      const leiden = query.sort === 'leiden';
+      if ((leiden || query.sort === 'qs') && !query.ids.length) {
+        const {rows, ...counts} = await orderedPage(query, leiden ? leidenOrder(query.field) : QS_ORDER, url => fetchJson<ListResponse>(url, authHeaders()));
+        const results = rows.map(row => ({...withRank(row), ...(leiden && {leiden: leidenPlace(row.ror, query.field)})}));
+        return JSON.stringify({...counts, page: query.page, perPage: WORLD_PER_PAGE, results});
       }
       const data = await fetchJson<ListResponse>(buildWorldListUrl(query), authHeaders());
       const total = Number(data.meta?.count);
