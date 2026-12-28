@@ -4,7 +4,7 @@ import {SiteFooter} from '../../site-footer';
 import {SiteHeader} from '../../site-header';
 import {SoftLink} from '../../soft-link';
 import {now} from '../db';
-import {readFeed, readPost} from '../posts';
+import {readFeed, readPost, type Thread} from '../posts';
 import {visit} from '../visit';
 import {ThreadView} from './thread';
 
@@ -36,12 +36,32 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
   };
 }
 
+// Tells search engines what is the question and what the answers are (schema.org/QAPage).
+function QuestionData({thread: {post, answers}}: {thread: Thread}) {
+  const good = answers.filter(answer => answer.status === 'ok' && !answer.parent);
+  if (post.kind !== 'question' || post.status !== 'ok' || !good.length) return null;
+  const day = (at: number) => new Date(at * 1000).toISOString();
+  const by = (item: {official: boolean; author: string}) => ({'@type': item.official ? 'Organization' : 'Person', name: (item.official && post.place?.name) || item.author || 'Someone'});
+  const [best, ...others] = good.map(answer => ({'@type': 'Answer', text: answer.text, datePublished: day(answer.created), upvoteCount: answer.score, author: by(answer), url: `${BRAND.url}/community/${post.id}#${answer.id}`}));
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'QAPage',
+    mainEntity: {
+      '@type': 'Question', name: post.title, text: post.text || post.title, answerCount: post.answers, upvoteCount: post.score, datePublished: day(post.created), author: by(post),
+      ...(post.answered ? {acceptedAnswer: best, suggestedAnswer: others} : {suggestedAnswer: [best, ...others]}),
+    },
+  };
+  // "<" is written as a code, so no text can end the script.
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(data).replace(/</g, '\\u003c')}} />;
+}
+
 export default async function PostPage({params}: Props) {
   const found = await threadOf(params);
   return (
     <div className="app-shell">
       <SiteHeader active="community" />
       <main className="cx-layout co">
+        {found?.thread && <QuestionData thread={found.thread} />}
         {found?.thread ? <ThreadView key={found.thread.post.id} first={found.thread} near={found.near} now={now()} /> : (
           <div className="co-none co-lost">
             <h1>{found ? 'This post is not here any more' : 'This post did not load'}</h1>

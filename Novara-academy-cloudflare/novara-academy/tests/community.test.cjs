@@ -221,7 +221,7 @@ test('US universities: a post from either page lands in one place',async()=>{
 test('what cannot be posted',async()=>{
   const s=await site();const aziza=await s.join('Aziza');
   const status=async input=>(await aziza.do('post',{title:'A title that is long enough',...input})).status;
-  assert.equal(await status({title:'Short'}),400);
+  assert.equal(await status({title:'Hello'}),400);
   assert.equal(await status({title:'x'.repeat(141)}),400);
   assert.equal(await status({text:'x'.repeat(5001)}),400);
   assert.equal(await status({place:'nowhere'}),400);

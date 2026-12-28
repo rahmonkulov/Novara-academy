@@ -34,9 +34,9 @@ export const knownName = (): string | null => hint();
 // Asks the server who is signed in, and brings My list of this device in step with the account.
 export async function refresh(): Promise<Me | null> {
   const before = starred;
-  const me = await fetch('/api/community?me=1').then(response => (response.ok ? (response.json() as Promise<Me | null>) : null)).catch(() => undefined);
+  const me = await fetch('/api/community?me=1').then(response => (response.ok ? (response.json() as Promise<Me | null>) : undefined)).catch(() => undefined);
   if (me === undefined) {
-    set({loaded: true}); // no connection: the page works as for a visitor, and the hint stays
+    set({loaded: true}); // no answer: the page works as for a visitor, and the next one asks again
     return null;
   }
   if (before !== starred) return refresh(); // a star was pressed meanwhile

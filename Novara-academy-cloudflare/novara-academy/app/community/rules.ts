@@ -39,9 +39,9 @@ export const TABS = {popular: 'Popular', new: 'New', news: 'From universities', 
 export type Tab = keyof typeof TABS;
 export const isTab = (value: unknown): value is Tab => typeof value === 'string' && Object.hasOwn(TABS, value);
 
-export const LIMITS = {titleMin: 10, title: 140, post: 5000, answerMin: 2, answer: 3000, about: 700, reason: 300, message: 2000, email: 120, job: 80, person: 60};
+export const LIMITS = {titleMin: 6, title: 140, post: 5000, answerMin: 2, answer: 3000, about: 700, reason: 300, message: 2000, email: 120, job: 80, person: 60};
 // How often one person can do something in a day.
-export const PER_DAY = {post: 6, answer: 60, vote: 400, report: 20, claim: 3, star: 600, message: 3, enter: 20};
+export const PER_DAY = {post: 6, answer: 60, vote: 400, report: 20, claim: 3, star: 600, message: 3, enter: 200};
 export const PER_PAGE = 20;
 export const REPORTS_TO_HIDE = 3; // so many people must report a post before it waits for a check
 export const NEW_FOR = 24 * 60 * 60; // seconds in which a new account cannot add links, which stops most spam
