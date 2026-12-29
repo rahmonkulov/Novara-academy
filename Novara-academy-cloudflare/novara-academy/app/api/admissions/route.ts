@@ -45,24 +45,20 @@ const cleanDetail = (text: string) => text.replace(/\b(sk|key|token)[-_a-z0-9*]{
 // from a busy service, without showing other services' messages publicly.
 const publicDetail = (text: string) => (text.match(/\b(gemini|workers-ai|groq|openai|openalex) \d{1,3}\b/g) ?? []).join(', ');
 
-let tables: Promise<unknown> | null = null;
-function ensureTables(db: D1Database) {
-  tables ??= db
-    .batch([
-      db.prepare('CREATE TABLE IF NOT EXISTS admissions_ai (id TEXT PRIMARY KEY, status TEXT NOT NULL, data TEXT, error TEXT, domain TEXT, model TEXT, updated INTEGER NOT NULL DEFAULT 0, started INTEGER, failed INTEGER)'),
-      db.prepare('CREATE TABLE IF NOT EXISTS ai_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)'),
-    ])
-    .then(async () => {
-      // Columns added after the first release. "duplicate column" errors just mean they exist already.
-      for (const column of ['retry_after INTEGER', 'detail TEXT']) {
-        await db.prepare(`ALTER TABLE admissions_ai ADD COLUMN ${column}`).run().catch(() => undefined);
-      }
-    })
-    .catch(error => {
-      tables = null;
-      throw error;
-    });
-  return tables;
+// Whether the tables are there, never the promise of them: Cloudflare stops the work of a visitor who leaves, and
+// whoever waits for that work would wait forever.
+let tables = false;
+async function ensureTables(db: D1Database) {
+  if (tables) return;
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS admissions_ai (id TEXT PRIMARY KEY, status TEXT NOT NULL, data TEXT, error TEXT, domain TEXT, model TEXT, updated INTEGER NOT NULL DEFAULT 0, started INTEGER, failed INTEGER)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS ai_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)'),
+  ]);
+  // Columns added after the first release. "duplicate column" errors just mean they exist already.
+  for (const column of ['retry_after INTEGER', 'detail TEXT']) {
+    await db.prepare(`ALTER TABLE admissions_ai ADD COLUMN ${column}`).run().catch(() => undefined);
+  }
+  tables = true;
 }
 
 function stateOf(row: Row | null, at: number, research: boolean): ResearchState & {stale?: boolean} {

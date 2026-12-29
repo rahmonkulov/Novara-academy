@@ -44,7 +44,11 @@ export function firstPlace(key: string): Place | null {
   return first ? {key, name: first.name, sign: first.sign, country: first.country, website: first.website} : null;
 }
 
+// Questions that are not about one university have a community too. In the database their place is ''.
+export const ABROAD: Place = {key: 'abroad', name: 'Studying abroad', sign: '', country: '', website: ''};
+
 // 'hku', 'I889458895' and 'us-166683' → the number of the university. null for anything else.
-export const keyOf = (address: unknown): string | null => (typeof address === 'string' && bySlug.get(address.toLowerCase())) || placeKey(address);
+export const keyOf = (address: unknown): string | null =>
+  address === ABROAD.key ? ABROAD.key : (typeof address === 'string' && bySlug.get(address.toLowerCase())) || placeKey(address);
 export const shortOf = (place: {key: string; name: string}): string => byKey.get(place.key)?.short ?? place.name;
 export const communityHref = (key: string): string => `/c/${byKey.get(key)?.slug ?? key}`;

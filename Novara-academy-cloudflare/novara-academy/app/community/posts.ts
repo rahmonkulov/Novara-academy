@@ -1,26 +1,29 @@
 // Posts, answers, votes and reports. Server only.
 import {Refusal, now, randomCode, within} from './db';
-import {shortOf} from './first';
-import {forget, lightsFor, newsFor, type Person} from './people';
+import {ABROAD, shortOf} from './first';
+import {plainOf} from './format';
+import {forget, lightsFor, newsFor, readAs, type Person, type Reader} from './people';
 import {placeOf, speaksFor, type Place} from './places';
 import {
-  FOLDED_AT, LIMITS, NEW_FOR, OFFICIAL_KINDS, PER_DAY, PER_PAGE, REPORTS_TO_HIDE, cleanLine, cleanLink, cleanText, hasLink, hotOf, isKind, isTopic, parseDay, placeKey, shown, usualSort,
-  type Kind, type Sort, type Tab, type Topic,
+  FOLDED_AT, LIMITS, NEW_FOR, OFFICIAL_KINDS, PER_DAY, PER_PAGE, POLL, RANGE_DAYS, REPORTS_TO_HIDE, cleanLine, cleanLink, cleanText, hasLink, hotOf, isKind, isTopic, parseDay, placeKey, shown, usualSort,
+  type Kind, type Range, type Sort, type Tab, type Topic,
 } from './rules';
 
 export type Voted = 1 | 0 | -1; // what the reader voted
+// counts: how many chose each option. null until the reader has chosen too, or the poll is over. mine: -1 is nothing yet.
+export type Poll = {options: string[]; closes: number; total: number; counts: number[] | null; mine: number};
 export type Post = {
   id: string; kind: Kind; topic: Topic | ''; title: string; text: string; link: string; day: string; status: 'ok' | 'held' | 'gone';
   official: boolean; score: number; answers: number; answered: boolean; pinned: boolean; created: number; edited: number;
-  author: string; job: string; mine: boolean; vote: Voted; place: Place | null;
+  author: string; job: string; mine: boolean; vote: Voted; saved: boolean; poll: Poll | null; place: Place | null;
 };
 export type Answer = {
   id: string; parent: string; text: string; status: 'ok' | 'held' | 'gone'; official: boolean; score: number; folded: boolean; created: number; edited: number;
   author: string; job: string; mine: boolean; vote: Voted;
 };
 
-type PostRow = Omit<Post, 'official' | 'answered' | 'pinned' | 'mine' | 'place'> & {
-  official: number; answered: number; pinned: number; mine: number;
+type PostRow = Omit<Post, 'official' | 'answered' | 'pinned' | 'mine' | 'saved' | 'poll' | 'place'> & {
+  official: number; answered: number; pinned: number; mine: number; saved: number; poll: string | null;
   placeId: string; placeName: string | null; sign: string; country: string; website: string;
 };
 type AnswerRow = Omit<Answer, 'official' | 'folded' | 'mine'> & {official: number; mine: number};
@@ -29,14 +32,27 @@ type AnswerRow = Omit<Answer, 'official' | 'folded' | 'mine'> & {official: numbe
 const WHOSE = "w.name AS author, coalesce(o.job, '') AS job";
 const VOTE = (item: string) => `coalesce((SELECT v.value FROM votes v WHERE v.item = ${item} AND v.person = ?1), 0) AS vote`;
 const PINNED = "(p.place <> '' AND l.pinned = p.id)";
+const POLLED = `CASE WHEN p.kind = 'poll' THEN (SELECT json_object('options', json(q.options), 'closes', q.closes,
+      'mine', coalesce((SELECT choice FROM ballots WHERE post = p.id AND person = ?1), -1),
+      'chosen', json((SELECT json_group_array(json_array(choice, n)) FROM (SELECT choice, count(*) AS n FROM ballots WHERE post = p.id GROUP BY choice))))
+    FROM polls q WHERE q.post = p.id) END AS poll`;
 const POSTS = (text: string) => `
   SELECT p.id, p.kind, p.topic, p.title, ${text} AS text, p.link, p.day, p.status, p.official, p.score, p.answers, p.answered, ${PINNED} AS pinned, p.created, p.edited,
-    ${WHOSE}, (p.author = ?1 AND ?1 <> '') AS mine, ${VOTE('p.id')},
+    ${WHOSE}, (p.author = ?1 AND ?1 <> '') AS mine, ${VOTE('p.id')}, EXISTS (SELECT 1 FROM saves k WHERE k.person = ?1 AND k.post = p.id) AS saved, ${POLLED},
     p.place AS placeId, l.name AS placeName, l.sign, l.country, l.website
   FROM posts p LEFT JOIN places l ON l.id = p.place LEFT JOIN people w ON w.id = p.author LEFT JOIN officials o ON o.person = p.author AND o.place = p.place`;
 
-const toPost = ({placeId, placeName, sign, country, website, ...row}: PostRow): Post => ({
+function toPoll(row: string | null): Poll | null {
+  if (!row) return null;
+  const {options, closes, mine, chosen} = JSON.parse(row) as {options: string[]; closes: number; mine: number; chosen: [choice: number, count: number][]};
+  const counts = options.map((_, i) => chosen.find(([choice]) => choice === i)?.[1] ?? 0);
+  return {options, closes, mine, total: counts.reduce((sum, count) => sum + count, 0), counts: mine >= 0 || closes <= now() ? counts : null};
+}
+
+const toPost = ({placeId, placeName, sign, country, website, poll, saved, ...row}: PostRow): Post => ({
   ...row,
+  poll: toPoll(poll),
+  saved: saved === 1,
   score: shown(row.score),
   author: row.author ?? '',
   official: row.official === 1,
@@ -46,65 +62,73 @@ const toPost = ({placeId, placeName, sign, country, website, ...row}: PostRow): 
   place: placeId ? {key: placeId, name: placeName ?? '', sign, country, website} : null,
 });
 
-// 'own': what I wrote. 'by': what `author` wrote as a person. For the page where a university works: 'waiting' questions
-// and its 'official' posts.
+// 'saved': what I keep for later. 'by': what `author` wrote as a person. For the page where a university works:
+// 'waiting' questions and its 'official' posts.
 export type FeedQuery = {
-  tab: Tab | 'own' | 'by' | 'waiting' | 'official'; sort?: Sort; topic?: string; q?: string; author?: string; place?: string | null; places?: string[]; page?: number; most?: number;
+  tab: Tab | 'saved' | 'by' | 'waiting' | 'official'; sort?: Sort; range?: Range; topic?: string; q?: string; author?: string; place?: string | null; places?: string[]; page?: number; most?: number;
 };
 export type Feed = {posts: Post[]; more: boolean};
 
 const NEWS = `p.kind IN (${OFFICIAL_KINDS.map(kind => `'${kind}'`).join(', ')})`;
-const ORDER: Record<Sort, string> = {hot: 'p.hot DESC', new: 'p.created DESC', top: 'p.score DESC, p.created DESC'};
+const ORDER: Record<Sort, string> = {hot: 'p.hot DESC', new: 'p.created DESC', top: 'p.score DESC, p.created DESC', open: 'p.created DESC'};
+// "For you": a post in a community of the reader counts like one with ten times the votes. Only the hottest posts are
+// looked at, so the list stays quick when there are many.
+const FOR_READER = "p.hot + (p.place <> '' AND p.place IN (SELECT place FROM stars WHERE person = ?1)) DESC";
+const HOTTEST = "p.id IN (SELECT id FROM posts WHERE status = 'ok' ORDER BY hot DESC LIMIT 400)";
 
 // What someone types in the search box: at most six words, and a post has to have them all.
 const wordsOf = (q: string | undefined): string[] => cleanLine(q).slice(0, LIMITS.search).split(' ').filter(Boolean).slice(0, 6);
 
 // A page of posts. `places` is My list of a visitor without an account; others have it in the database.
-export async function readFeed(db: D1Database, query: FeedQuery, reader: Person | null): Promise<Feed> {
+export async function readFeed(db: D1Database, query: FeedQuery, reader: Reader): Promise<Feed> {
   const most = Math.min(query.most ?? PER_PAGE, PER_PAGE);
   const sort = query.sort ?? usualSort(query.tab);
-  const values: unknown[] = [reader?.id ?? ''];
-  const add = (value: unknown) => `?${values.push(value)}`;
-  const where = [query.tab === 'own' ? "p.author = ?1 AND ?1 <> '' AND p.status <> 'gone'" : "p.status = 'ok'"];
-  if (query.tab === 'by') where.push(`p.author = ${add(query.author ?? '')} AND p.official = 0`);
+  const values: unknown[] = [];
+  const add = (value: unknown) => `?${values.push(value) + 1}`;
+  const where = ["p.status = 'ok'"];
+  // On their own page people also see what waits for a check.
+  if (query.tab === 'by') where.splice(0, 1, `(p.status = 'ok' OR (p.status = 'held' AND p.author = ?1)) AND p.author = ${add(query.author ?? '')} AND p.official = 0`);
+  if (query.tab === 'saved') where.push('p.id IN (SELECT post FROM saves WHERE person = ?1)');
   if (query.tab === 'news') where.push(NEWS);
-  if (query.tab === 'open') where.push("p.kind = 'question' AND p.answers = 0");
+  if (sort === 'open') where.push("p.kind = 'question' AND p.answers = 0");
+  if (sort === 'top' && query.range && RANGE_DAYS[query.range]) where.push(`p.created > ${add(now() - RANGE_DAYS[query.range] * 86400)}`);
   if (query.tab === 'waiting') where.push("p.kind = 'question' AND p.answered = 0");
   if (query.tab === 'official') where.push('p.official = 1');
   if (query.tab === 'mine') where.push(query.places ? `p.place IN (SELECT value FROM json_each(${add(JSON.stringify(query.places))}))` : 'p.place IN (SELECT place FROM stars WHERE person = ?1)');
-  if (query.place) where.push(`p.place = ${add(query.place)}`);
+  if (query.place) where.push(`p.place = ${add(query.place === ABROAD.key ? '' : query.place)}`);
   if (isTopic(query.topic)) where.push(`p.topic = ${add(query.topic)}`);
   for (const word of wordsOf(query.q)) {
     const like = add(`%${word.replace(/[\\%_]/g, '\\$&')}%`);
     where.push(`(p.title LIKE ${like} ESCAPE '\\' OR p.body LIKE ${like} ESCAPE '\\')`);
   }
-  // In its community the pinned post stands on top.
-  const order = `${query.place && sort === 'hot' ? `${PINNED} DESC, ` : ''}${ORDER[sort]}`;
-  const {results} = await db
-    .prepare(`${POSTS('substr(p.body, 1, 300)')} WHERE ${where.join(' AND ')} ORDER BY ${order}, p.id LIMIT ${most + 1} OFFSET ${add(Math.max(0, query.page ?? 0) * most)}`)
-    .bind(...values)
-    .all<PostRow>();
-  return {posts: results.slice(0, most).map(toPost), more: results.length > most};
+  const personal = Boolean(reader) && query.tab === 'all' && sort === 'hot' && !query.place && !query.q && !query.topic;
+  if (personal) where.push(HOTTEST);
+  // In its community the pinned post stands on top. What someone kept last comes first.
+  const order = query.tab === 'saved' ? '(SELECT added FROM saves WHERE person = ?1 AND post = p.id) DESC' : `${query.place && sort === 'hot' ? `${PINNED} DESC, ` : ''}${personal ? FOR_READER : ORDER[sort]}`;
+  const page = add(Math.max(0, query.page ?? 0) * most);
+  const {results} = await readAs(db, `${POSTS('substr(p.body, 1, 420)')} WHERE ${where.join(' AND ')} ORDER BY ${order}, p.id LIMIT ${most + 1} OFFSET ${page}`, reader, ...values).all<PostRow>();
+  return {posts: results.slice(0, most).map(row => ({...toPost(row), text: plainOf(row.text).slice(0, 300)})), more: results.length > most};
 }
 
 export type Thread = {post: Post; answers: Answer[]};
 
-export async function readPost(db: D1Database, id: string, reader: Person | null): Promise<Thread | null> {
+export async function readPost(db: D1Database, id: string, reader: Reader): Promise<Thread | null> {
   if (!/^p[a-z0-9]{9}$/.test(id)) return null;
-  const me = reader?.id ?? '';
-  const [found, answers] = await db.batch([
-    db.prepare(`${POSTS('p.body')} WHERE p.id = ?2`).bind(me, id),
-    db.prepare(`
+  const [found, answers, checks] = await db.batch([
+    readAs(db, `${POSTS('p.body')} WHERE p.id = ?2`, reader, id),
+    readAs(db, `
       SELECT a.id, a.parent, a.body AS text, a.status, a.official, a.score, a.created, a.edited, ${WHOSE}, (a.author = ?1 AND ?1 <> '') AS mine, ${VOTE('a.id')}
       FROM answers a JOIN posts p ON p.id = a.post LEFT JOIN people w ON w.id = a.author LEFT JOIN officials o ON o.person = a.author AND o.place = p.place
-      WHERE a.post = ?2 ORDER BY a.official DESC, a.score DESC, a.created LIMIT 500`).bind(me, id),
+      WHERE a.post = ?2 ORDER BY a.official DESC, a.score DESC, a.created LIMIT 500`, reader, id),
+    readAs(db, 'SELECT EXISTS (SELECT 1 FROM people WHERE id = ?1 AND admin = 1) AS yes', reader),
   ]);
   const row = found.results[0] as PostRow | undefined;
   if (!row) return null;
   // What waits for a check is shown only to its author and to us.
-  const hidden = (item: {status: string; mine: number}) => item.status === 'gone' || (item.status === 'held' && !item.mine && !reader?.admin);
+  const owner = (checks.results[0] as {yes: number}).yes === 1;
+  const hidden = (item: {status: string; mine: number}) => item.status === 'gone' || (item.status === 'held' && !item.mine && !owner);
   const post = toPost(row);
-  if (hidden(row)) Object.assign(post, {title: '', text: '', link: '', author: '', job: ''});
+  if (hidden(row)) Object.assign(post, {title: '', text: '', link: '', author: '', job: '', poll: null});
   const rows = answers.results as AnswerRow[];
   if (row.status === 'gone' && !rows.some(answer => answer.status === 'ok')) return null;
   return {
@@ -162,7 +186,7 @@ function checkLinks(person: Person, official: boolean, ...texts: string[]) {
 
 export async function writePost(db: D1Database, person: Person, input: Input): Promise<string> {
   const kind = isKind(input.kind) ? input.kind : 'question';
-  const place = input.place ? placeKey(input.place) : '';
+  const place = input.place && input.place !== ABROAD.key ? placeKey(input.place) : '';
   if (place === null) throw new Refusal('We could not find that university.');
   const speaks = place !== '' && (await speaksFor(db, person, place));
   const news = OFFICIAL_KINDS.includes(kind);
@@ -170,22 +194,56 @@ export async function writePost(db: D1Database, person: Person, input: Input): P
   const official = speaks && (news || input.official === true);
   const title = checkText(cleanLine(input.title), LIMITS.titleMin, LIMITS.title, 'the title');
   const body = checkText(input.text, news ? LIMITS.answerMin : 0, LIMITS.post, 'the text');
-  const link = official ? cleanLink(input.link) : '';
-  if (official && cleanLine(input.link) && !link) throw new Refusal('This link does not work. It has to start with https://');
+  const link = news || kind === 'talk' ? cleanLink(input.link) : '';
+  if (cleanLine(input.link) && !link) throw new Refusal('This link does not work. It has to start with https://');
+  const options = kind === 'poll' ? optionsOf(input.options) : [];
   const day = kind === 'deadline' ? parseDay(input.day) : '';
   if (kind === 'deadline' && !day) throw new Refusal('Choose the date of the deadline.');
-  checkLinks(person, official, title, body);
+  checkLinks(person, official, title, body, link, ...options);
   const at = now();
   const twice = await db.prepare("SELECT 1 AS x FROM posts WHERE author = ? AND title = ? AND status <> 'gone' AND created > ?").bind(person.id, title, at - 86400).first();
   if (twice) throw new Refusal('You already posted this today.');
   await within(db, 'post', person.id, PER_DAY.post * (speaks || person.admin ? 5 : 1));
   if (place) await placeOf(db, place);
   const id = `p${randomCode(9)}`;
-  await db
-    .prepare('INSERT INTO posts (id, kind, place, topic, title, body, link, day, author, official, hot, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, kind, place, isTopic(input.topic) ? input.topic : '', title, body, link, day, person.id, official ? 1 : 0, hotOf(0, 0, at), at)
-    .run();
+  const days = POLL.days.find(count => count === input.days) ?? POLL.days[1];
+  await db.batch([
+    db.prepare('INSERT INTO posts (id, kind, place, topic, title, body, link, day, author, official, hot, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, kind, place, isTopic(input.topic) ? input.topic : '', title, body, link, day, person.id, official ? 1 : 0, hotOf(0, 0, at), at),
+    ...(options.length ? [db.prepare('INSERT INTO polls (post, options, closes) VALUES (?, ?, ?)').bind(id, JSON.stringify(options), at + days * 86400)] : []),
+  ]);
   return id;
+}
+
+function optionsOf(value: unknown): string[] {
+  const options = (Array.isArray(value) ? value : []).map(cleanLine).filter(Boolean);
+  if (options.length < POLL.least) throw new Refusal('A poll needs at least two answers to choose from.');
+  if (options.length > POLL.most) throw new Refusal(`A poll has ${POLL.most} answers at most.`);
+  if (options.some(option => [...option].length > LIMITS.option)) throw new Refusal(`An answer in a poll has ${LIMITS.option} letters at most.`);
+  if (new Set(options.map(option => option.toLowerCase())).size < options.length) throw new Refusal('Two answers of your poll are the same.');
+  return options;
+}
+
+// One vote for each person in a poll, and it stays. The answer has the numbers, which nobody sees before voting.
+export async function choose(db: D1Database, person: Person, {id, choice}: Input): Promise<Poll> {
+  const item = await itemOf(db, id);
+  if (item.table !== 'posts' || item.status !== 'ok') throw new Refusal('This poll is closed.', 404);
+  const poll = await db.prepare('SELECT options, closes FROM polls WHERE post = ?').bind(item.id).first<{options: string; closes: number}>();
+  if (!poll) throw new Refusal('This is not a poll.');
+  if (poll.closes <= now()) throw new Refusal('This poll is over.');
+  if (!Number.isInteger(choice) || Number(choice) < 0 || Number(choice) >= (JSON.parse(poll.options) as string[]).length) throw new Refusal('Choose one of the answers.');
+  await within(db, 'ballot', person.id, PER_DAY.ballot);
+  await db.prepare('INSERT INTO ballots (person, post, choice) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(person.id, item.id, choice).run();
+  return (await readPost(db, item.id, person))!.post.poll!;
+}
+
+// Keeps a post for later, or lets it go again.
+export async function save(db: D1Database, person: Person, input: Input): Promise<void> {
+  const item = await itemOf(db, input.id);
+  if (item.table !== 'posts') throw new Refusal('Only posts can be saved.');
+  if (input.on !== true) return void (await db.prepare('DELETE FROM saves WHERE person = ? AND post = ?').bind(person.id, item.id).run());
+  await within(db, 'save', person.id, PER_DAY.save);
+  await db.prepare('INSERT INTO saves (person, post, added) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(person.id, item.id, Date.now()).run();
 }
 
 type Item = {id: string; author: string; status: string; official: number; score: number; created: number; post: string; place: string; answers: number};
@@ -243,15 +301,17 @@ export async function edit(db: D1Database, person: Person, input: Input): Promis
   } else await db.prepare('UPDATE answers SET body = ?, edited = ? WHERE id = ?').bind(text, now(), item.id).run();
 }
 
+// Deleting takes the words away, and with a post its poll. The place in the talk stays for the answers of others.
 const GONE = {
-  posts: "UPDATE posts SET status = 'gone', title = '', body = '', link = '' WHERE id = ?",
-  answers: "UPDATE answers SET status = 'gone', body = '' WHERE id = ?",
+  posts: ["UPDATE posts SET status = 'gone', title = '', body = '', link = '' WHERE id = ?", ...['polls', 'ballots', 'saves'].map(table => `DELETE FROM ${table} WHERE post = ?`)],
+  answers: ["UPDATE answers SET status = 'gone', body = '' WHERE id = ?"],
 };
+const gone = (db: D1Database, item: {id: string; table: 'posts' | 'answers'}) => GONE[item.table].map(statement => db.prepare(statement).bind(item.id));
 
 export async function remove(db: D1Database, person: Person, id: unknown): Promise<void> {
   const item = await itemOf(db, id);
   if (item.author !== person.id && !person.admin) throw new Refusal('Only the author can delete this.', 403);
-  await db.batch([db.prepare(GONE[item.table]).bind(item.id), db.prepare('DELETE FROM reports WHERE item = ?').bind(item.id)]);
+  await db.batch([...gone(db, item), db.prepare('DELETE FROM reports WHERE item = ?').bind(item.id)]);
   if (item.table === 'answers') await count(db, item.post);
 }
 
@@ -298,7 +358,7 @@ export async function judge(db: D1Database, person: Person, input: Input): Promi
   const {verdict} = input;
   if (verdict !== 'keep' && verdict !== 'remove' && verdict !== 'ban') throw new Refusal('Not allowed.');
   await db.batch([
-    db.prepare(verdict === 'keep' ? `UPDATE ${item.table} SET status = 'ok' WHERE id = ?` : GONE[item.table]).bind(item.id),
+    ...(verdict === 'keep' ? [db.prepare(`UPDATE ${item.table} SET status = 'ok' WHERE id = ?`).bind(item.id)] : gone(db, item)),
     db.prepare('DELETE FROM reports WHERE item = ?').bind(item.id),
     ...(verdict === 'ban' && item.author && item.author !== person.id
       ? [

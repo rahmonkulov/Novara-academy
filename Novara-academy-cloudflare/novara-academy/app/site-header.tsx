@@ -1,6 +1,6 @@
 'use client';
 import {useEffect, useRef, useState, type FocusEvent, type PointerEvent} from 'react';
-import {ArrowRight, ChevronDown, Columns3, Menu, Moon, Star, Sun, X} from 'lucide-react';
+import {ArrowRight, ChevronDown, Columns3, Menu, Star, X} from 'lucide-react';
 import {BRAND} from './brand';
 import {AccountMenu, NoteBell} from './community/account-menu';
 import {SignIn} from './community/sign-in';
@@ -8,10 +8,10 @@ import {PLACES, SAVED_HREF, US_LISTS} from './explorer-lib';
 import {Logo} from './logo';
 import {useSaved} from './site-chrome';
 import {SoftLink} from './soft-link';
+import {ThemeButton} from './theme-button';
 
 export type Section = 'universities' | 'colleges' | 'rankings' | 'deadlines' | 'scholarships' | 'community' | 'saved' | 'fit';
 
-const THEME_KEY = 'novara-theme';
 const US_NOTES: Record<(typeof US_LISTS)[number]['key'], string> = {
   all: 'Admission rates, SAT scores and real prices',
   top: 'The colleges that admit fewer than 1 in 10',
@@ -19,29 +19,6 @@ const US_NOTES: Record<(typeof US_LISTS)[number]['key'], string> = {
   arts: 'Small teaching colleges, with a ranking of their own',
   cds: 'What 116 colleges say in their own files',
 };
-
-// layout.tsx sets the theme before the page is drawn. This button only switches it.
-function ThemeButton({words = false}: {words?: boolean}) {
-  const [dark, setDark] = useState(false);
-  useEffect(() => setDark(document.documentElement.classList.contains('dark')), []);
-  const flip = () => {
-    const next = !dark;
-    const apply = () => document.documentElement.classList.toggle('dark', next);
-    setDark(next);
-    try {
-      localStorage.setItem(THEME_KEY, next ? 'dark' : 'light');
-    } catch {
-      // Without storage the choice holds for this page.
-    }
-    if ('startViewTransition' in document && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply);
-    else apply();
-  };
-  return (
-    <button type="button" className={words ? 'sh-theme-words' : 'sh-icon sh-theme'} onClick={flip} aria-label={dark ? 'Use light theme' : 'Use dark theme'}>
-      {dark ? <Sun size={19} /> : <Moon size={19} />}{words && (dark ? 'Light theme' : 'Dark theme')}
-    </button>
-  );
-}
 
 function UniversityLinks({onGo}: {onGo: () => void}) {
   return (

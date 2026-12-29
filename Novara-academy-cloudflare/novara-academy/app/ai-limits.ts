@@ -1,16 +1,13 @@
 // Daily limits for AI features, kept in the DATA_DB database. Visitors are identified by a short hash of their
 // IP address and the day, so no IP address is stored.
 
-let ready: Promise<unknown> | null = null;
-function ensureTable(db: D1Database) {
-  ready ??= db
-    .prepare('CREATE TABLE IF NOT EXISTS ai_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)')
-    .run()
-    .catch(error => {
-      ready = null;
-      throw error;
-    });
-  return ready;
+// Whether the table is there, never the promise of it: Cloudflare stops the work of a visitor who leaves, and whoever
+// waits for that work would wait forever.
+let ready = false;
+async function ensureTable(db: D1Database) {
+  if (ready) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS ai_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)').run();
+  ready = true;
 }
 
 export async function visitorKey(req: Request, day: string) {

@@ -2,8 +2,9 @@
 import {useCallback, useEffect, useState, type FormEvent} from 'react';
 import {ArrowRight, Check, Copy} from 'lucide-react';
 import {communityHref} from '../../community/first';
+import {PostCard} from '../../community/hub/card';
 import {act, askToSignIn, useMe} from '../../community/me';
-import {Light, PostRow, TextBox, Time, nowSeconds} from '../../community/parts';
+import {Light, TextBox, Time, nowSeconds} from '../../community/parts';
 import type {OfficeView} from '../../community/places';
 import type {Post} from '../../community/posts';
 import {INVITE_DAYS, KINDS, LIMITS, OFFICIAL_KINDS, placeHref, plural, postHref, type Kind} from '../../community/rules';
@@ -68,11 +69,11 @@ function Waiting({post, name, onAnswered}: {post: Post; name: string; onAnswered
   const [error, setError] = useState('');
   return (
     <li>
-      <p className="po-top"><span>{post.author || 'Someone who left'}</span><Time at={post.created} now={nowSeconds()} />{post.answers > 0 && <span>{plural(post.answers, 'answer')} from students</span>}</p>
+      <p className="of-ask"><span>{post.author || 'Someone who left'}</span><Time at={post.created} now={nowSeconds()} />{post.answers > 0 && <span>{plural(post.answers, 'answer')} from students</span>}</p>
       <h3><SoftLink href={postHref(post.id)}>{post.title}</SoftLink></h3>
-      {post.text && <p className="po-text">{post.text}</p>}
+      {post.text && <p className="of-text">{post.text}</p>}
       <form
-        className="th-write"
+        className="of-answer"
         onSubmit={event => {
           event.preventDefault();
           setBusy(true);
@@ -204,7 +205,7 @@ export function Office({place}: {place: string}) {
       )}
       <section aria-labelledby="own-title">
         <div><h2 id="own-title">What you posted</h2><p>Open a post to change or delete it, or to pin it to the top of your community.</p></div>
-        <div>{view.own.length ? view.own.map(post => <PostRow key={post.id} post={post} now={nowSeconds()} />) : <p>Nothing yet.</p>}</div>
+        <div>{view.own.length ? view.own.map(post => <PostCard key={post.id} post={post} now={nowSeconds()} />) : <p>Nothing yet.</p>}</div>
       </section>
       <section aria-labelledby="people-title">
         <div><h2 id="people-title">Who speaks for you</h2><p>A link for a colleague works once, for {INVITE_DAYS} days. Whoever opens it speaks for you, so send it only to someone who works with you.</p></div>

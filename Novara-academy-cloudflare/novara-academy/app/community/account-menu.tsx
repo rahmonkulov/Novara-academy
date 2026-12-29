@@ -34,7 +34,7 @@ export function NoteBell({onOpen}: {onOpen?: () => void}) {
         <div className="am-menu am-notes">
           <strong>For you</strong>
           <Notes most={8} onGo={close} />
-          <SoftLink href="/account" onClick={close}>See all</SoftLink>
+          <SoftLink href="/inbox" onClick={close}>See all</SoftLink>
         </div>
       )}
     </div>
@@ -73,7 +73,7 @@ export function AccountMenu({onOpen}: {onOpen?: () => void}) {
         <div className="am-menu">
           <strong>{name}<span>{plural(me.points, 'point')}</span></strong>
           <SoftLink href={personHref(name)} onClick={close}>My page</SoftLink>
-          <SoftLink href="/community?tab=mine" onClick={close}>My communities</SoftLink>
+          <SoftLink href={`${personHref(name)}?show=saved`} onClick={close}>Saved posts</SoftLink>
           {me.offices.map(office => <SoftLink key={office.place} className="am-office" href={`/manage/${office.place}`} onClick={close}><i aria-hidden="true" />{office.name}</SoftLink>)}
           {me.admin && <SoftLink href="/admin" onClick={close}>Manage Novara{me.waiting > 0 && <b className="sh-count">{me.waiting}</b>}</SoftLink>}
           <SoftLink href="/account#name" onClick={close}>Name and account</SoftLink>

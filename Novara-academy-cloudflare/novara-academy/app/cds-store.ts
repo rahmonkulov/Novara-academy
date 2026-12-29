@@ -91,13 +91,13 @@ export const cdsVersion = VERSION;
 export const hasCds = (collegeId: number): boolean => manifest.answerParts.some(ids => ids.includes(collegeId));
 const answerPartOf = (collegeId: number): string => ANSWER_PARTS[manifest.answerParts.findIndex(ids => ids.includes(collegeId))];
 
-let partsTable: Promise<unknown> | null = null;
-function ensurePartsTable(db: D1Database) {
-  partsTable ??= db.prepare(SCHEMA.find(isPartsTable)!).run().catch(error => {
-    partsTable = null;
-    throw error;
-  });
-  return partsTable;
+// Whether it is there, never the promise of it: Cloudflare stops the work of a visitor who leaves, and whoever waits for
+// that work would wait forever.
+let partsTable = false;
+async function ensurePartsTable(db: D1Database) {
+  if (partsTable) return;
+  await db.prepare(SCHEMA.find(isPartsTable)!).run();
+  partsTable = true;
 }
 
 const ready = new Set<string>(); // parts this Worker instance has already seen in the database

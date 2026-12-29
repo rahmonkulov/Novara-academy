@@ -18,7 +18,7 @@ export const placeKeys = (ids: unknown, most = 60): string[] =>
 export const placeHref = (key: string): string => (key.startsWith('us-') ? `/colleges/${key.slice(3)}` : `/universities/${key}`);
 export const postHref = (id: string): string => `/community/${id}`;
 
-export const KINDS = {question: 'Question', talk: 'Discussion', news: 'News', deadline: 'Deadline', change: 'Change'} as const;
+export const KINDS = {question: 'Question', talk: 'Discussion', poll: 'Poll', news: 'News', deadline: 'Deadline', change: 'Change'} as const;
 export type Kind = keyof typeof KINDS;
 export const OFFICIAL_KINDS: readonly Kind[] = ['news', 'deadline', 'change']; // only the university itself writes these
 export const isKind = (value: unknown): value is Kind => typeof value === 'string' && Object.hasOwn(KINDS, value);
@@ -35,19 +35,26 @@ export const TOPICS = {
 export type Topic = keyof typeof TOPICS;
 export const isTopic = (value: unknown): value is Topic => typeof value === 'string' && Object.hasOwn(TOPICS, value);
 
-// Which posts, and in which order.
-export const TABS = {all: 'Everything', mine: 'My communities', news: 'From universities', open: 'No answer yet'} as const;
+// Which posts: everything with the communities of the reader first, only those, or only what universities wrote.
+export const TABS = {all: 'For you', mine: 'Following', news: 'News'} as const;
 export type Tab = keyof typeof TABS;
 export const isTab = (value: unknown): value is Tab => typeof value === 'string' && Object.hasOwn(TABS, value);
-export const SORTS = {hot: 'Hot', new: 'New', top: 'Top'} as const;
+// In which order. The last one shows only questions that wait for an answer.
+export const SORTS = {hot: 'Hot', new: 'New', top: 'Top', open: 'No answer yet'} as const;
 export type Sort = keyof typeof SORTS;
 export const isSort = (value: unknown): value is Sort => typeof value === 'string' && Object.hasOwn(SORTS, value);
-// News and open questions are read from the newest down.
+// News are read from the newest down.
 export const usualSort = (tab: string): Sort => (tab === 'all' || tab === 'mine' ? 'hot' : 'new');
+// The best posts of how many days.
+export const RANGES = {day: 'Today', week: 'This week', month: 'This month', year: 'This year', all: 'All time'} as const;
+export type Range = keyof typeof RANGES;
+export const RANGE_DAYS: Record<Range, number> = {day: 1, week: 7, month: 31, year: 366, all: 0};
+export const isRange = (value: unknown): value is Range => typeof value === 'string' && Object.hasOwn(RANGES, value);
 
-export const LIMITS = {titleMin: 6, title: 140, post: 5000, answerMin: 2, answer: 3000, about: 700, reason: 300, message: 2000, email: 120, job: 80, person: 60, search: 60};
+export const LIMITS = {titleMin: 6, title: 140, post: 5000, answerMin: 2, answer: 3000, about: 700, reason: 300, message: 2000, email: 120, job: 80, person: 60, search: 60, option: 80};
+export const POLL = {least: 2, most: 6, days: [1, 3, 7]} as const;
 // How often one person can do something in a day.
-export const PER_DAY = {post: 6, answer: 60, vote: 400, report: 20, claim: 3, star: 600, message: 3, enter: 200, invite: 10, inviteAll: 200};
+export const PER_DAY = {post: 6, answer: 60, vote: 400, save: 400, ballot: 100, report: 20, claim: 3, star: 600, message: 3, enter: 200, invite: 10, inviteAll: 200};
 export const PER_PAGE = 20;
 export const REPORTS_TO_HIDE = 3; // so many people must report a post before it waits for a check
 export const FOLDED_AT = -3; // an answer that so many more people vote down than up is folded away
@@ -76,6 +83,20 @@ export function cleanLink(value: unknown): string {
   } catch {
     return '';
   }
+}
+
+// A link as people read it: the site, and the page without the signs that browsers use for other letters. A link with
+// broken signs, or with letters that turn the direction of the text, is shown as it is.
+export function linkParts(href: string): {site: string; page: string} {
+  const url = new URL(href);
+  let page = url.pathname;
+  try {
+    const readable = decodeURI(page);
+    if (cleanLine(readable) === readable) page = readable;
+  } catch {
+    // It stays as it is.
+  }
+  return {site: url.hostname.replace(/^www\./, ''), page: page === '/' ? '' : page};
 }
 
 // Text and the links in it. A dot or a bracket after a link belongs to the sentence.
@@ -129,6 +150,18 @@ export function ago(then: number, now: number): string {
   if (days < 7) return days === 1 ? 'yesterday' : `${days} days ago`;
   return new Date(then * 1000).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
 }
+// The same for a list, where it stands on every line: "5 h", "3 d", "Dec 3".
+export function since(then: number, now: number): string {
+  const seconds = Math.max(0, now - then);
+  if (seconds < 60) return 'now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h`;
+  if (seconds < 7 * 86400) return `${Math.floor(seconds / 86400)} d`;
+  const far = seconds > 300 * 86400;
+  return new Date(then * 1000).toLocaleDateString('en-US', {month: 'short', day: 'numeric', ...(far && {year: 'numeric'}), timeZone: 'UTC'});
+}
+// 1250 → "1.3K", for the small numbers next to the arrows.
+export const few = (count: number): string => (count < 1000 ? String(count) : `${(count / 1000).toFixed(count < 9950 ? 1 : 0).replace(/\.0$/, '')}K`);
 
 export const isEmail = (value: string): boolean => value.length <= LIMITS.email && /^[a-z0-9._%+'-]+@[^\s@]+$/i.test(value) && Boolean(parseHost(value.split('@')[1].toLowerCase()));
 // Universities whose email has another address than their website.
